@@ -49,7 +49,26 @@ const vestida = async (p) => {
   await p.waitForTimeout(1500)
 }
 
+/** Bolão com participantes inventados e respostas prontas. */
+const bolao = (agora, chegar) => async (p) => {
+  const g = (apelido, latas, copos, palpite, eu = false, dono = false) => ({ id: apelido, apelido, latas, copos, ml: latas * 473 + copos * 250, palpite: agora < '2027-02' && !eu ? null : palpite, temPalpite: palpite !== null, eu, dono, enviadoEm: agora })
+  const f = agora < '2027-02' ? 0.1 : agora < '2028' ? 0.45 : 1
+  const n = (v) => Math.round(v * f)
+  const placar = { agora, participantes: [g('Rafa', n(88), n(6), 100), g('Você aqui', n(44), n(9), 60, true, true), g('Duda', n(31), n(2), 30), g('Bento', n(12), 0, null)] }
+  await p.route('https://bolao.exemplo.test/**', (r) => r.fulfill({ status: r.request().method() === 'OPTIONS' ? 204 : 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, body: JSON.stringify(placar) }))
+  await p.goto(`${URL_APP}#convite=convite-de-captura`)
+  await p.waitForTimeout(900)
+  if (!chegar) return
+  await p.getByLabel('Seu apelido no placar').fill('Você aqui')
+  await p.getByRole('button', { name: 'Entrar no bolão' }).click()
+  await p.waitForTimeout(700)
+}
+
 const cenas = [
+  ['bolao-entrada', celular, 'dia', bolao('2027-01-05T15:00:00Z', false)],
+  ['bolao-janeiro', celular, 'dia', bolao('2027-01-05T15:00:00Z', true)],
+  ['bolao-junho', celular, 'noite', bolao('2027-06-10T15:00:00Z', true), '2027-06-10T15:00:00Z'],
+  ['bolao-fim', notebook, 'dia', bolao('2028-01-02T15:00:00Z', true), '2028-01-02T15:00:00Z'],
   ['foto-recorte', celular, 'dia', recorte],
   ['foto-ficha', celular, 'dia', async (p) => { await p.getByRole('button', { name: 'Catálogo' }).click(); await p.getByRole('button', { name: 'Editar Monster Original' }).click(); await p.waitForTimeout(700) }],
   ['foto-vestida', celular, 'dia', vestida],
@@ -71,9 +90,9 @@ const cenas = [
   ['notebook-noite', notebook, 'noite', async (p) => { await p.getByRole('button', { name: 'Baly Tradicional' }).click(); await varios(148)(p) }],
 ].filter(([n]) => n.includes(filtro))
 
-async function tirar([nome, tela, luz, agir]) {
+async function tirar([nome, tela, luz, agir, data = '2027-01-05T15:00:00Z']) {
   const c = await nav.newContext({ ...tela, locale: 'pt-BR', serviceWorkers: 'block' })
-  await c.clock.install({ time: new Date('2027-01-05T15:00:00Z') })
+  await c.clock.install({ time: new Date(data) })
   await c.addInitScript((luz) => localStorage.setItem('geladeira27:aparencia', JSON.stringify({ luz, qualidade: 'alta' })), luz)
   const p = await c.newPage()
   p.on('console', (m) => m.type() === 'error' && console.log(nome, m.text()))

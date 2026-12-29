@@ -7,13 +7,17 @@ import { defineConfig } from 'vitest/config'
 
 const BASE = '/geladeira-27/'
 
+/** Só uma origem https exata entra na CSP. */
+const URL_BOLAO = process.env['VITE_URL_BOLAO'] ?? ''
+if (URL_BOLAO && !/^https:\/\/[a-z0-9.-]+$/.test(URL_BOLAO)) throw new Error('VITE_URL_BOLAO precisa ser uma origem https, sem caminho.')
+
 const CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self' blob: data:",
   "font-src 'self'",
-  "connect-src 'self' https://api.github.com",
+  `connect-src 'self' https://api.github.com${URL_BOLAO ? ` ${URL_BOLAO}` : ''}`,
   "manifest-src 'self'",
   "worker-src 'self'",
   "base-uri 'none'",
@@ -60,5 +64,5 @@ export default defineConfig({
   base: BASE,
   plugins: [react(), tailwindcss(), csp(), serviceWorker()],
   build: { target: 'es2022', assetsInlineLimit: 0, modulePreload: { polyfill: false }, chunkSizeWarningLimit: 1000 },
-  test: { include: ['testes/**/*.test.ts'], environment: 'node', setupFiles: ['testes/preparo.ts'], maxWorkers: 2 },
+  test: { include: ['testes/**/*.test.ts'], environment: 'node', env: { VITE_URL_BOLAO: 'https://bolao.exemplo.test' }, setupFiles: ['testes/preparo.ts'], maxWorkers: 2 },
 })

@@ -1,0 +1,13 @@
+{
+  "name": "geladeira-27-bolao",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Sem logs persistentes: apelidos e totais não ficam espalhados.
+  "observability": { "enabled": false },
+  "vars": { "ORIGENS": "https://devgabrielsl.github.io" },
+  // O código do convite é o segredo CONVITE, criado com "wrangler secret put". Nunca aqui.
+  "d1_databases": [{ "binding": "DB", "database_name": "geladeira-27-bolao", "migrations_dir": "migrations" }],
+  "ratelimits": [{ "name": "LIMITE", "namespace_id": "2701", "simple": { "limit": 40, "period": 60 } }]
+}

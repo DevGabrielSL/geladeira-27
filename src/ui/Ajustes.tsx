@@ -178,7 +178,7 @@ export function Ajustes({ aoFechar }: { aoFechar: () => void }) {
           </>
         ) : (
           <>
-            {!conexao && <p>Seus registros estão salvos só neste aparelho. Conecte o repositório privado para ter cópia e usar em outros aparelhos.</p>}
+            {!conexao && <p>Seus registros estão salvos só neste aparelho. Conecte um repositório privado da sua conta no GitHub para ter cópia e usar em outros aparelhos. É opcional, e o bolão não precisa disso.</p>}
             <Conectar aoConcluir={() => (setTrocando(false), setAviso('Conectado. Leitura e escrita confirmadas.'))} />
           </>
         )}

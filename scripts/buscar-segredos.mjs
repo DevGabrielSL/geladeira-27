@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-const IGNORAR = new Set(['node_modules', '.git', 'test-results', 'playwright-report', 'capturas'])
+const IGNORAR = new Set(['node_modules', '.git', 'test-results', 'playwright-report', 'capturas', '.wrangler'])
 const PADROES = [
   ['token do GitHub', /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,})/g],
   ['chave privada', /-----BEGIN [A-Z ]*PRIVATE KEY-----/g],

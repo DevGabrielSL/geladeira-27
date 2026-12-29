@@ -3,6 +3,7 @@ import '@fontsource-variable/instrument-sans/wdth.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { iniciarBolao } from './estado/bolao'
 import { iniciar, registrar, useLoja } from './estado/loja'
 import './estilo.css'
 import { favoritos } from './nucleo/catalogo'
@@ -27,6 +28,9 @@ async function atalho(): Promise<void> {
 void iniciar()
   .then(atalho)
   .catch(() => useLoja.setState({ falha: 'O atalho não conseguiu registrar. Registre pela tela.' }))
+  // Depois de tudo: o bolão nunca atrasa nem impede um registro.
+  .then(iniciarBolao)
+  .catch(() => undefined)
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => void instalar())

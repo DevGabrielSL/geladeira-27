@@ -40,11 +40,35 @@ Os rótulos que vêm no app são desenhos próprios. Quem quiser a arte real fot
 - **Nunca adicione fotos ou imagens de embalagens a este repositório.** Ele é público e a arte pertence às marcas. Os testes usam uma lata fictícia (`scripts/lata-ficticia.mjs`).
 - Trocar uma foto cria outro arquivo. A antiga continua no repositório privado até você apagá-la lá.
 
+## Bolão dos amigos
+
+Opcional. Cada participante dá um palpite do próprio total de 2027 até 31/01. Ganha quem terminar mais perto sem passar. Durante o ano o placar fica em ordem alfabética: ordenar por proximidade premiaria quem bebe mais.
+
+O placar fica em um servidor pequeno (`servidor/`: Cloudflare Workers e D1).
+
+- **O que sai do aparelho:** apelido, palpite, número de latas e copos, mililitros e o horário do envio. Horários de consumo, sabores, preços e notas nunca saem.
+- O app envia sempre o total atual, calculado dos registros reais. Reenviar não soma duas vezes, e testes não contam.
+- O código do convite fica depois do `#` no link, que o navegador não envia a servidores. No Cloudflare ele é um segredo. **Quem tem o link consegue entrar**, então mande só para o grupo. O primeiro a entrar administra e pode remover pessoas.
+- Cada aparelho tem uma chave própria; o servidor guarda só o SHA-256 dela. Palpites alheios só saem do servidor depois do prazo.
+- "Sair do bolão" apaga a linha do participante. O D1 mantém cópias de recuperação por até 7 dias no plano gratuito.
+- Os números são declarados por cada um. O bolão confia nos amigos.
+
+Publicar o servidor, com o Wrangler já conectado à conta:
+
+```sh
+npx wrangler d1 create geladeira-27-bolao     # copie o database_id para servidor/wrangler.jsonc
+npx wrangler d1 migrations apply geladeira-27-bolao --remote --config servidor/wrangler.jsonc
+npx wrangler secret put CONVITE --config servidor/wrangler.jsonc
+npx wrangler deploy --config servidor/wrangler.jsonc
+```
+
+Depois, crie no GitHub a variável de Actions `URL_BOLAO` com o endereço do Worker, sem barra no fim. Sem essa variável o app é publicado sem o bolão.
+
 ## Segurança
 
 - O token é digitado no app e fica somente no IndexedDB daquele aparelho. Não entra em exportações, URLs nem logs.
 - O app aceita apenas fine-grained tokens, recusa repositório público e testa leitura e escrita antes de salvar.
-- A CSP só permite scripts deste site e conexões com `api.github.com`.
+- A CSP só permite scripts deste site e conexões com `api.github.com` e, se configurado, com o servidor do bolão.
 - Banco, caches e preferências usam o prefixo `geladeira27`, e o service worker só atua em `/geladeira-27/`.
 
 ### Risco residual

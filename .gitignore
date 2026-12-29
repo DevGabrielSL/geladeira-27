@@ -6,6 +6,8 @@ capturas/
 *.log
 .env
 .env.*
+.dev.vars*
+.wrangler/
 *.local
 # Dados pessoais nunca entram neste repositório público
 /dados/

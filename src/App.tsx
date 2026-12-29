@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { URL_BOLAO, useBolao } from './estado/bolao'
 import { desfazer, focar, JANELA_DESFAZER, limparLotes, motor, registrar, useLoja, type PedidoRegistro } from './estado/loja'
 import { cafeinaPara, favoritos } from './nucleo/catalogo'
 import { anoDe, diaDe, textoHora } from './nucleo/tempo'
 import type { Produto, Recipiente } from './nucleo/tipos'
 import { Ajustes } from './ui/Ajustes'
+import { Amigos } from './ui/Amigos'
 import { Catalogo } from './ui/Catalogo'
 import { Contador } from './ui/Contador'
 import { Formulario } from './ui/Formulario'
@@ -12,7 +14,7 @@ import { Palco } from './ui/Palco'
 import { Icone, Miniatura } from './ui/pecas'
 import { ehNoite, somDeAbrir, usePreferencias, vibrar } from './ui/preferencias'
 
-type Aberta = 'historico' | 'catalogo' | 'ajustes' | { recipiente: Recipiente } | null
+type Aberta = 'historico' | 'catalogo' | 'amigos' | 'ajustes' | { recipiente: Recipiente } | null
 
 function useNoite(): boolean {
   const luz = usePreferencias((s) => s.luz)
@@ -28,11 +30,13 @@ function EstadoDaSync({ abrirAjustes }: { abrirAjustes: () => void }) {
   const sync = useLoja((s) => s.sync)
   const validade = useLoja((s) => s.conexao?.validade)
   const hoje = useLoja((s) => s.hoje)
+  const noBolao = useBolao((s) => s.dentro)
   const dias = validade ? Math.round((Date.parse(validade) - Date.parse(hoje)) / 86400000) : null
   const [tom, texto, acao] = ((): [string, string, () => void] => {
     switch (sync.fase) {
       case 'local':
-        return ['neutro', 'Salvo só neste aparelho. Conectar', abrirAjustes]
+        // Quem só entrou no bolão não precisa de GitHub: não insiste.
+        return ['neutro', noBolao ? 'Salvo neste aparelho' : 'Salvo só neste aparelho. Conectar', abrirAjustes]
       case 'pendente':
         return ['espera', sync.offline ? 'Sem internet. Salvo no aparelho' : 'Salvo no aparelho', () => void motor.sincronizar()]
       case 'sincronizando':
@@ -98,6 +102,13 @@ export function App() {
   const noite = useNoite()
   const [aberta, setAberta] = useState<Aberta>(null)
   const [erro, setErro] = useState('')
+  const chegou = useBolao((s) => s.chegou)
+
+  useEffect(() => {
+    if (!chegou) return
+    useBolao.setState({ chegou: false })
+    setAberta('amigos')
+  }, [chegou])
 
   useEffect(() => {
     document.documentElement.dataset['luz'] = noite ? 'noite' : 'dia'
@@ -230,7 +241,7 @@ export function App() {
         <div className="palco" />
       )}
 
-      <nav className="gavetas" aria-label="Gavetas">
+      <nav className="gavetas" aria-label="Gavetas" data-quatro={Boolean(URL_BOLAO)}>
         <button type="button" onClick={() => setAberta('historico')}>
           <Icone nome="historico" />
           Histórico
@@ -239,6 +250,12 @@ export function App() {
           <Icone nome="catalogo" />
           Catálogo
         </button>
+        {URL_BOLAO && (
+          <button type="button" onClick={() => setAberta('amigos')}>
+            <Icone nome="amigos" />
+            Amigos
+          </button>
+        )}
         <button type="button" onClick={() => setAberta('ajustes')}>
           <Icone nome="ajustes" />
           Ajustes
@@ -247,6 +264,7 @@ export function App() {
 
       {aberta === 'historico' && <Historico aoFechar={() => setAberta(null)} />}
       {aberta === 'catalogo' && <Catalogo aoFechar={() => setAberta(null)} />}
+      {aberta === 'amigos' && <Amigos aoFechar={() => setAberta(null)} />}
       {aberta === 'ajustes' && <Ajustes aoFechar={() => setAberta(null)} />}
       {aberta && typeof aberta === 'object' && produto && <Formulario inicial={{ produtoId: produto.id, recipiente: aberta.recipiente }} aoFechar={() => setAberta(null)} />}
     </div>
