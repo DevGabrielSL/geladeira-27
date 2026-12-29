@@ -1,4 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { visualDe } from '../cena/fotos'
+import { miniatura, miniaturaPronta } from '../cena/rotulo'
+import { useLoja } from '../estado/loja'
+import type { Produto } from '../nucleo/tipos'
 
 const TRACOS = {
   copo: 'M6 4h12l-1.6 15.2a1 1 0 0 1-1 .8H8.6a1 1 0 0 1-1-.8L6 4Zm.7 6.2c2-1.2 3.6 1 5.4.2 1.700-.8 3-1.300 5.200-.4',
@@ -49,6 +53,38 @@ export function Gaveta({ titulo, aoFechar, children }: { titulo: string; aoFecha
       </div>
     </dialog>
   )
+}
+
+const VAZIA = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='61' height='144'/%3E"
+const fila = new Set<() => void>()
+
+/** Uma lata por vez, entre um quadro e outro: a vitrine abre sem travar. */
+function naFila(f: () => void): () => void {
+  if (fila.size === 0) setTimeout(andar)
+  fila.add(f)
+  return () => void fila.delete(f)
+}
+function andar(): void {
+  const [f] = fila
+  if (!f) return
+  fila.delete(f)
+  f()
+  if (fila.size > 0) setTimeout(andar)
+}
+
+export function Miniatura({ produto, alt = '' }: { produto: Pick<Produto, 'id' | 'colecao' | 'paleta' | 'foto'>; alt?: string }) {
+  useLoja((s) => s.fotosProntas)
+  const [, redesenhar] = useState(0)
+  const visual = visualDe(produto)
+  const url = miniaturaPronta(produto)
+  useEffect(() => {
+    if (miniaturaPronta(produto)) return
+    return naFila(() => {
+      miniatura(produto)
+      redesenhar((n) => n + 1)
+    })
+  }, [visual]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <img src={url ?? VAZIA} alt={alt} />
 }
 
 export function Opcoes<T extends string | number>({ rotulo, valor, opcoes, aoMudar, colunas }: { colunas?: 4; rotulo: string; valor: T | null; opcoes: readonly { valor: T; texto: string }[]; aoMudar: (v: T) => void }) {

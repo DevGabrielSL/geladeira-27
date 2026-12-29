@@ -1,9 +1,29 @@
-import { useState, type FormEvent } from 'react'
-import { miniatura } from '../cena/rotulo'
+import { useMemo, useState, type FormEvent } from 'react'
 import { criarProduto, editarProduto, focar, useLoja, type DadosProduto } from '../estado/loja'
-import { cafeinaPara, favoritos, PALETAS } from '../nucleo/catalogo'
-import type { Colecao, Produto } from '../nucleo/tipos'
-import { Gaveta, Icone, lerNumero, Opcoes } from './pecas'
+import { cafeinaPara, favoritos, PALETAS, paletaDe } from '../nucleo/catalogo'
+import type { Colecao, Foto, Produto } from '../nucleo/tipos'
+import { Gaveta, Icone, lerNumero, Miniatura, Opcoes } from './pecas'
+import { Recorte } from './Recorte'
+import { Vitrine } from './Vitrine'
+
+/** Dois botões porque o seletor de fotos do Android nem sempre oferece a câmera. */
+function EscolherFoto({ texto, camera = false, aoEscolher }: { texto: string; camera?: boolean; aoEscolher: (f: File) => void }) {
+  return (
+    <label className="botao arquivo">
+      <input
+        type="file"
+        accept="image/*"
+        {...(camera ? { capture: 'environment' as const } : {})}
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = '' // permite escolher a mesma imagem de novo
+          if (f) aoEscolher(f)
+        }}
+      />
+      {texto}
+    </label>
+  )
+}
 
 function Ficha({ produto, aoFechar }: { produto: Produto | null; aoFechar: () => void }) {
   const [marca, setMarca] = useState(produto?.marca ?? 'Monster')
@@ -15,6 +35,9 @@ function Ficha({ produto, aoFechar }: { produto: Produto | null; aoFechar: () =>
   const [cafeina, setCafeina] = useState(produto?.cafeinaPor100ml == null ? '' : String(Math.round(produto.cafeinaPor100ml * 20) / 10).replace('.', ','))
   const [conferido, setConferido] = useState(produto ? !produto.confirmarRotulo : false)
   const [erro, setErro] = useState('')
+  const [foto, setFoto] = useState<string | null>(produto?.foto ?? null)
+  const [nova, setNova] = useState<Foto | null>(null)
+  const [arquivo, setArquivo] = useState<File | null>(null)
 
   const mudarMarca = (m: string) => {
     setMarca(m)
@@ -34,21 +57,24 @@ function Ficha({ produto, aoFechar }: { produto: Produto | null; aoFechar: () =>
     if (!marca.trim() || !nome.trim()) return setErro('Informe a marca e o sabor.')
     if (!volume || volume > 5000) return setErro('Informe um volume entre 1 e 5.000 ml.')
     if (cafeina.trim() && mg === null) return setErro('A cafeína precisa ser um número. Deixe em branco se não souber.')
-    const d: DadosProduto = { marca: marca.trim(), nome: nome.trim(), colecao, paleta, mlPadrao: volume, cafeinaPor100ml: mg === null ? null : mg / 2, confirmarRotulo: !conferido }
+    const d: DadosProduto = { marca: marca.trim(), nome: nome.trim(), colecao, paleta, mlPadrao: volume, cafeinaPor100ml: mg === null ? null : mg / 2, confirmarRotulo: !conferido, foto }
     try {
-      if (produto) await editarProduto(produto.id, d)
-      else focar((await criarProduto(d)).id)
+      if (produto) await editarProduto(produto.id, d, nova)
+      else focar((await criarProduto(d, nova)).id)
       aoFechar()
     } catch {
       setErro('Não foi possível gravar neste aparelho.')
     }
   }
-  const amostra = { id: produto?.id ?? 'novo-produto', colecao, paleta }
+  const id = produto?.id ?? 'novo-produto'
+  const amostra = useMemo(() => ({ id, colecao, paleta }), [id, colecao, paleta])
+  const atual = paletaDe({ colecao, paleta: produto?.paleta ?? '' })
+  const paletas = PALETAS[colecao].some((p) => p.id === atual.id) ? PALETAS[colecao] : [atual, ...PALETAS[colecao]]
   return (
     <Gaveta titulo={produto ? 'Editar produto' : 'Novo produto'} aoFechar={aoFechar}>
       <form className="formulario" onSubmit={(e) => void enviar(e)} noValidate>
         <div className="ficha-topo">
-          <img src={miniatura(amostra)} alt="Prévia do rótulo" />
+          <Miniatura produto={{ ...amostra, foto }} alt="Prévia do rótulo" />
           <div>
             <label className="campo">
               <span>Marca</span>
@@ -60,15 +86,35 @@ function Ficha({ produto, aoFechar }: { produto: Produto | null; aoFechar: () =>
             </label>
           </div>
         </div>
+        <fieldset className="campo">
+          <legend>Rótulo com a arte real</legend>
+          <div className="botoes">
+            <EscolherFoto texto="Fotografar a lata" camera aoEscolher={setArquivo} />
+            <EscolherFoto texto="Escolher imagem" aoEscolher={setArquivo} />
+            {foto && (
+              <button
+                type="button"
+                className="botao-texto"
+                onClick={() => {
+                  setFoto(null)
+                  setNova(null)
+                }}
+              >
+                Voltar ao desenho
+              </button>
+            )}
+          </div>
+          <p className="ajuda">{foto ? 'A lata usa a sua foto. O desenho abaixo só aparece se ela faltar.' : 'Fotografe a lata de frente, em boa luz. A foto fica só no aparelho e no seu repositório privado.'}</p>
+        </fieldset>
         <Opcoes rotulo="Coleção do rótulo" valor={colecao} opcoes={[{ valor: 'abissal', texto: 'Abissal' }, { valor: 'frequencia', texto: 'Frequência' }]} aoMudar={mudarColecao} />
         <fieldset className="campo">
           <legend>Paleta</legend>
           <div className="trilho">
-            {PALETAS[colecao].map((p) => (
+            {paletas.map((p) => (
               <label key={p.id} className="lata-opcao">
                 <input type="radio" name="paleta" checked={paleta === p.id} onChange={() => setPaleta(p.id)} />
                 <span>
-                  <img src={miniatura({ ...amostra, paleta: p.id })} alt="" />
+                  <Miniatura produto={{ ...amostra, paleta: p.id }} />
                   {p.nome}
                 </span>
               </label>
@@ -97,6 +143,18 @@ function Ficha({ produto, aoFechar }: { produto: Produto | null; aoFechar: () =>
         )}
         <button className="botao-principal">Salvar produto</button>
       </form>
+      {arquivo && (
+        <Recorte
+          arquivo={arquivo}
+          amostra={amostra}
+          aoFechar={() => setArquivo(null)}
+          aoUsar={(f) => {
+            setNova(f)
+            setFoto(f.id)
+            setArquivo(null)
+          }}
+        />
+      )}
     </Gaveta>
   )
 }
@@ -104,10 +162,14 @@ function Ficha({ produto, aoFechar }: { produto: Produto | null; aoFechar: () =>
 export function Catalogo({ aoFechar }: { aoFechar: () => void }) {
   const produtos = useLoja((s) => s.produtos)
   const [ficha, setFicha] = useState<Produto | 'novo' | null>(null)
+  const [vitrine, setVitrine] = useState(false)
   const favs = favoritos(produtos)
   const vivos = produtos.filter((p) => !p.excluidoEm).sort((a, b) => Number(Boolean(a.arquivadoEm)) - Number(Boolean(b.arquivadoEm)) || `${a.marca}${a.nome}`.localeCompare(`${b.marca}${b.nome}`, 'pt-BR'))
   return (
     <Gaveta titulo="Catálogo" aoFechar={aoFechar}>
+      <button type="button" className="botao-principal" onClick={() => setVitrine(true)}>
+        Sabores do Brasil
+      </button>
       <p className="ajuda">Os dois primeiros favoritos viram atalhos ao segurar o ícone do app.</p>
       <ul>
         {vivos.map((p) => {
@@ -115,13 +177,13 @@ export function Catalogo({ aoFechar }: { aoFechar: () => void }) {
           const n = favs.findIndex((f) => f.id === p.id)
           return (
             <li key={p.id} className="linha" data-apagada={Boolean(p.arquivadoEm)}>
-              <img src={miniatura(p)} alt="" />
+              <Miniatura produto={p} />
               <div>
                 <b>
                   {p.marca} {p.nome}
                 </b>
                 <span>
-                  {p.mlPadrao} ml · {mg === null ? 'cafeína não informada' : `cerca de ${mg} mg`}
+                  {p.mlPadrao} ml · {mg === null ? 'cafeína não informada' : mg === 0 ? 'sem cafeína' : `cerca de ${mg} mg`}
                 </span>
                 {p.confirmarRotulo && <em>Confirmar no rótulo</em>}
               </div>
@@ -154,9 +216,10 @@ export function Catalogo({ aoFechar }: { aoFechar: () => void }) {
           )
         })}
       </ul>
-      <button type="button" className="botao-principal" onClick={() => setFicha('novo')}>
+      <button type="button" className="botao" onClick={() => setFicha('novo')}>
         Novo produto
       </button>
+      {vitrine && <Vitrine aoFechar={() => setVitrine(false)} />}
       {ficha && <Ficha produto={ficha === 'novo' ? null : ficha} aoFechar={() => setFicha(null)} />}
     </Gaveta>
   )

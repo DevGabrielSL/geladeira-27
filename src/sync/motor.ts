@@ -1,4 +1,17 @@
-import { confirmar, contarPendentes, incorporar, lerMeta, todos, type ItemDe, type Loja } from '../armazem/banco'
+import {
+  confirmar,
+  contarFotosPorEnviar,
+  contarPendentes,
+  fotosPorEnviar,
+  gravarFoto,
+  idsDasFotos,
+  incorporar,
+  lerMeta,
+  marcarEnviada,
+  todos,
+  type ItemDe,
+  type Loja,
+} from '../armazem/banco'
 import { iguais } from '../nucleo/fusao'
 import { ANO_INICIAL, anoDe } from '../nucleo/tempo'
 import type { Produto, Registro } from '../nucleo/tipos'
@@ -30,6 +43,7 @@ export interface Opcoes {
   escala?: number
 }
 
+const restantes = async () => (await contarPendentes(['registros', 'registros_teste', 'produtos'])) + (await contarFotosPorEnviar())
 const dormir = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 async function comTrava<T>(f: () => Promise<T>): Promise<T> {
@@ -96,8 +110,7 @@ export class Motor {
         this.op.aoMudarEstado({ fase: 'sincronizando' })
         await comTrava(() => this.passar(new GitHub(acesso)))
         this.falhas = 0
-        const restam = await contarPendentes(['registros', 'registros_teste', 'produtos'])
-        if (restam > 0) this.deNovo = true // algo foi gravado durante a passagem
+        if ((await restantes()) > 0) this.deNovo = true // algo foi gravado durante a passagem
         else this.op.aoMudarEstado({ fase: 'sincronizado', em: Date.now() })
       } catch (e) {
         await this.tratar(e)
@@ -107,7 +120,7 @@ export class Motor {
   }
 
   private async informarPendente(offline: boolean): Promise<void> {
-    const quantos = await contarPendentes(['registros', 'registros_teste', 'produtos'])
+    const quantos = await restantes()
     this.op.aoMudarEstado({ fase: 'pendente', quantos, offline })
   }
 
@@ -158,11 +171,46 @@ export class Motor {
         pertence: (_: Registro) => true,
       })
     }
+
+    // Por último: uma foto pesada ou com problema nunca segura um registro.
+    await this.fotos(api)
+  }
+
+  private async fotos(api: GitHub): Promise<void> {
+    const saindo = await fotosPorEnviar()
+    if (saindo.length > 0) await api.repositorio() // foto só sai para repositório privado
+    for (const f of saindo) {
+      await this.insistir(() => api.gravarFoto(f.id, f.bytes))
+      await marcarEnviada(f.id)
+    }
+    const aqui = new Set(await idsDasFotos())
+    let chegou = false
+    for (const { foto, arquivadoEm } of await todos('produtos')) {
+      if (!foto || arquivadoEm || aqui.has(foto)) continue
+      const bytes = await api.lerFoto(foto)
+      if (!bytes) continue // o outro aparelho ainda não terminou de enviar
+      await gravarFoto({ id: foto, bytes, enviada: 1 })
+      aqui.add(foto)
+      chegou = true
+    }
+    if (chegou) this.op.aoMudarDados('produtos')
+  }
+
+  /** Em conflito, espera um pouco e refaz. O acaso evita colidir no mesmo ritmo. */
+  private async insistir<T>(f: () => Promise<T>): Promise<T> {
+    for (let tentativa = 1; ; tentativa++) {
+      try {
+        return await f()
+      } catch (e) {
+        if (!(e instanceof ErroSync) || e.codigo !== 'conflito' || tentativa >= TENTATIVAS) throw e
+        await dormir((300 * 2 ** (tentativa - 1) + Math.random() * 400) * this.escala)
+      }
+    }
   }
 
   /** Lê sem cache, funde por id, grava com o sha lido. Em conflito, relê e refaz. */
-  private async alinhar<L extends Loja>(api: GitHub, alvo: Alvo<L>): Promise<void> {
-    for (let tentativa = 1; ; tentativa++) {
+  private alinhar<L extends Loja>(api: GitHub, alvo: Alvo<L>): Promise<void> {
+    return this.insistir(async () => {
       const arquivo = await api.ler(alvo.caminho)
       const remotos = arquivo ? desserializar(arquivo.texto, alvo.tipo, alvo.valido) : []
       const { itens, mudou } = await incorporar(alvo.loja, remotos)
@@ -175,15 +223,8 @@ export class Motor {
       }
       const antes = new Map(remotos.map((r) => [r.id, r.atualizadoEm]))
       const n = meus.filter((m) => antes.get(m.id) !== m.atualizadoEm).length
-      try {
-        await api.gravar(alvo.caminho, serializar(alvo.tipo, meus), arquivo?.sha ?? null, `${alvo.tipo}: ${n} ${n === 1 ? 'alteração' : 'alterações'}`)
-        await confirmar(alvo.loja, meus)
-        return
-      } catch (e) {
-        if (!(e instanceof ErroSync) || e.codigo !== 'conflito' || tentativa >= TENTATIVAS) throw e
-        // O acaso evita que dois aparelhos colidam de novo no mesmo ritmo.
-        await dormir((300 * 2 ** (tentativa - 1) + Math.random() * 400) * this.escala)
-      }
-    }
+      await api.gravar(alvo.caminho, serializar(alvo.tipo, meus), arquivo?.sha ?? null, `${alvo.tipo}: ${n} ${n === 1 ? 'alteração' : 'alterações'}`)
+      await confirmar(alvo.loja, meus)
+    })
   }
 }

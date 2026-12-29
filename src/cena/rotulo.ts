@@ -1,12 +1,13 @@
 import { paletaDe } from '../nucleo/catalogo'
 import type { Produto } from '../nucleo/tipos'
+import { fotoDe, visualDe, type Imagem } from './fotos'
 
 /**
  * Rótulos originais desenhados em código. A largura dá a volta na lata, então
  * tudo se repete sem emenda; a frente fica no centro da imagem.
  */
 type Ctx = CanvasRenderingContext2D
-type Desenhavel = Pick<Produto, 'id' | 'colecao' | 'paleta'>
+type Desenhavel = Pick<Produto, 'id' | 'colecao' | 'paleta' | 'foto'>
 
 function sorteio(semente: string): () => number {
   let h = 2166136261
@@ -33,7 +34,7 @@ function emVolta(c: Ctx, l: number, f: () => void): void {
   }
 }
 
-function aguaViva(c: Ctx, x: number, y: number, r: number, cores: readonly string[], rnd: () => number, forca: number): void {
+function aguaViva(c: Ctx, x: number, y: number, r: number, cores: readonly string[], rnd: () => number, forca: number, claro: boolean): void {
   const [fundo, meio, brilho, detalhe] = cores as [string, string, string, string]
   c.save()
   c.translate(x, y)
@@ -55,8 +56,9 @@ function aguaViva(c: Ctx, x: number, y: number, r: number, cores: readonly strin
     const onda = r * (0.12 + rnd() * 0.2)
     const fase = rnd() * 6.28
     const g = c.createLinearGradient(0, r * 0.2, 0, comp)
-    g.addColorStop(0, rgba(i % 3 ? brilho : detalhe, 0.9 * forca))
-    g.addColorStop(1, rgba(brilho, 0))
+    // Em fundo claro, a tinta escura é que aparece.
+    g.addColorStop(0, rgba(claro ? (i % 3 ? fundo : meio) : i % 3 ? brilho : detalhe, 0.9 * forca))
+    g.addColorStop(1, rgba(claro ? fundo : brilho, 0))
     c.strokeStyle = g
     c.lineWidth = r * (i % 3 ? 0.022 : 0.042)
     c.beginPath()
@@ -84,7 +86,7 @@ function aguaViva(c: Ctx, x: number, y: number, r: number, cores: readonly strin
     for (let k = 30; k >= 0; k--) c.lineTo(...ponto(k / 30, 1))
     c.closePath()
     const g = c.createLinearGradient(0, 0, 0, comp)
-    g.addColorStop(0, rgba(detalhe, 0.62 * forca))
+    g.addColorStop(0, rgba(claro ? meio : detalhe, (claro ? 0.85 : 0.62) * forca))
     g.addColorStop(0.5, rgba(brilho, 0.34 * forca))
     g.addColorStop(1, rgba(meio, 0))
     c.fillStyle = g
@@ -136,21 +138,31 @@ function aguaViva(c: Ctx, x: number, y: number, r: number, cores: readonly strin
   }
   c.restore()
   sino()
-  c.strokeStyle = rgba(detalhe, 0.85 * forca)
+  c.strokeStyle = rgba(claro ? fundo : detalhe, 0.85 * forca)
   c.lineWidth = r * 0.032
   c.stroke()
   c.restore()
 }
 
-function abissal(c: Ctx, l: number, a: number, cores: readonly string[], rnd: () => number): void {
+function abissal(c: Ctx, l: number, a: number, cores: readonly string[], rnd: () => number, agua?: string): void {
   const [fundo, meio, brilho, detalhe] = cores as [string, string, string, string]
   const g = c.createLinearGradient(0, 0, 0, a)
-  g.addColorStop(0, meio)
-  g.addColorStop(0.42, fundo)
-  g.addColorStop(1, fundo)
+  g.addColorStop(0, agua ?? meio)
+  g.addColorStop(0.42, agua ?? fundo)
+  g.addColorStop(1, agua ?? fundo)
   c.fillStyle = g
   c.fillRect(0, 0, l, a)
-  c.globalCompositeOperation = 'lighter'
+  if (agua) {
+    // Mais fundo, mais cor: a água escurece para a base.
+    const s = c.createLinearGradient(0, a * 0.3, 0, a)
+    s.addColorStop(0, rgba(fundo, 0))
+    s.addColorStop(1, rgba(fundo, 0.42))
+    c.fillStyle = s
+    c.fillRect(0, 0, l, a)
+  }
+  // Somar luz só funciona no escuro; no claro, a tinta cobre.
+  const mistura = agua ? 'source-over' : 'lighter'
+  c.globalCompositeOperation = mistura
   // Feixes de luz vindos da superfície
   for (let i = 0; i < 9; i++) {
     const x = rnd() * l
@@ -179,9 +191,9 @@ function abissal(c: Ctx, l: number, a: number, cores: readonly string[], rnd: ()
   for (const v of vivas) {
     const s = sorteio(`${v.x}${v.y}`)
     const semente = s()
-    emVolta(c, l, () => aguaViva(c, v.x * l, v.y * a, v.r * l, cores, sorteio(String(semente)), v.f))
+    emVolta(c, l, () => aguaViva(c, v.x * l, v.y * a, v.r * l, cores, sorteio(String(semente)), v.f, Boolean(agua)))
   }
-  c.globalCompositeOperation = 'lighter'
+  c.globalCompositeOperation = mistura
   for (let i = 0; i < 210; i++) {
     const r = l * (0.0006 + rnd() ** 3 * 0.0032)
     c.fillStyle = rgba(rnd() > 0.6 ? detalhe : brilho, 0.2 + rnd() * 0.6)
@@ -227,15 +239,39 @@ function frequencia(c: Ctx, l: number, a: number, cores: readonly string[], rnd:
   }
 }
 
-export function desenharRotulo(p: Desenhavel, largura: number): HTMLCanvasElement {
+/** A foto cobre a frente e se repete no verso, com a emenda esfumada nos lados. */
+function fotografado(c: Ctx, l: number, a: number, foto: Imagem): void {
+  const sobra = l * 0.012
+  const meia = l / 2 + sobra * 2
+  for (const x of [l * 0.75 - sobra, -l * 0.25 - sobra]) c.drawImage(foto, x, 0, meia, a)
+  const frente = document.createElement('canvas')
+  frente.width = Math.ceil(meia)
+  frente.height = a
+  const f = frente.getContext('2d')
+  if (!f) return
+  f.drawImage(foto, 0, 0, frente.width, a)
+  const g = f.createLinearGradient(0, 0, frente.width, 0)
+  const borda = (sobra * 2) / meia
+  g.addColorStop(0, 'rgba(0,0,0,0)')
+  g.addColorStop(borda, '#000')
+  g.addColorStop(1 - borda, '#000')
+  g.addColorStop(1, 'rgba(0,0,0,0)')
+  f.globalCompositeOperation = 'destination-in'
+  f.fillStyle = g
+  f.fillRect(0, 0, frente.width, a)
+  c.drawImage(frente, l * 0.25 - sobra, 0)
+}
+
+export function desenharRotulo(p: Desenhavel, largura: number, foto = fotoDe(p)): HTMLCanvasElement {
   const tela = document.createElement('canvas')
   tela.width = largura
   tela.height = Math.round(largura * 0.64)
   const c = tela.getContext('2d')
   if (!c) return tela
-  const { cores } = paletaDe(p)
+  const { cores, agua } = paletaDe(p)
   const rnd = sorteio(p.id + p.paleta)
-  if (p.colecao === 'abissal') abissal(c, tela.width, tela.height, cores, rnd)
+  if (foto) fotografado(c, tela.width, tela.height, foto)
+  else if (p.colecao === 'abissal') abissal(c, tela.width, tela.height, cores, rnd, agua)
   else frequencia(c, tela.width, tela.height, cores, rnd)
   return tela
 }
@@ -248,7 +284,7 @@ export const PERFIL = {
 }
 
 /** Lata em 2D: usada antes do 3D, nas miniaturas e quando não há WebGL. */
-export function desenharLata(p: Desenhavel, alturaPx: number): HTMLCanvasElement {
+export function desenharLata(p: Desenhavel, alturaPx: number, foto?: Imagem): HTMLCanvasElement {
   const e = alturaPx / 166
   const tela = document.createElement('canvas')
   tela.width = Math.ceil(70 * e)
@@ -279,7 +315,7 @@ export function desenharLata(p: Desenhavel, alturaPx: number): HTMLCanvasElement
   c.fill()
 
   // Rótulo enrolado: cada coluna recebe a fatia certa do cilindro.
-  const rotulo = desenharRotulo(p, Math.max(256, Math.round(alturaPx * 1.5)))
+  const rotulo = desenharRotulo(p, Math.max(256, Math.round(alturaPx * 1.5)), foto ?? fotoDe(p))
   c.save()
   contorno(PERFIL.corpo)
   c.clip()
@@ -333,8 +369,10 @@ export function desenharLata(p: Desenhavel, alturaPx: number): HTMLCanvasElement
 }
 
 const miniaturas = new Map<string, string>()
+export const miniaturaPronta = (p: Desenhavel): string | undefined => miniaturas.get(visualDe(p))
+
 export function miniatura(p: Desenhavel): string {
-  const chave = `${p.id}:${p.colecao}:${p.paleta}`
+  const chave = visualDe(p)
   let url = miniaturas.get(chave)
   if (!url) {
     url = desenharLata(p, 144).toDataURL('image/png')

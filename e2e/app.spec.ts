@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { desenharFicticia } from '../scripts/lata-ficticia.mjs'
 import { GitHubFalso } from '../testes/githubFalso'
 
 /** O app publicado de verdade (build + service worker), com o GitHub simulado. */
@@ -123,7 +124,7 @@ test('desfazer remove o último e o histórico restaura', async ({ page }) => {
 test('atalho do ícone registra uma vez, mesmo recarregando', async ({ page }) => {
   await page.goto('./?registrar=2')
   await expect(total(page)).toHaveText('1')
-  await expect(page.getByText('Baly Original na geladeira')).toBeVisible()
+  await expect(page.getByText('Baly Tradicional na geladeira')).toBeVisible()
   await page.reload()
   await expect(total(page)).toHaveText('1')
 })
@@ -205,6 +206,91 @@ test('CSP sem violações, sem terceiros e sem tocar no cache de outros apps', a
   expect(escopo.endsWith('/geladeira-27/')).toBe(true)
   expect(chaves.every((c) => c.startsWith('geladeira27'))).toBe(true)
   expect(bancos).toEqual(['geladeira27'])
+})
+
+test('foto offline veste a lata, sobrevive a reabrir e chega a outro aparelho', async ({ context, browser }) => {
+  const gh = new GitHubFalso()
+  await rede(context, gh)
+  let p = await context.newPage()
+  await p.goto('./')
+  await conectar(p)
+  await comSW(p)
+  await p.reload()
+  const lata = (q: Page) => q.getByRole('button', { name: 'Monster Original' }).locator('img')
+  await expect(lata(p)).toHaveAttribute('src', /png/)
+  const desenho = await lata(p).getAttribute('src')
+  const buffer = Buffer.from(await p.evaluate(desenharFicticia), 'base64')
+
+  gh.online = false
+  await context.setOffline(true)
+  await p.getByRole('button', { name: 'Catálogo' }).click()
+  await p.getByRole('button', { name: 'Editar Monster Original' }).click()
+  await p.getByLabel('Escolher imagem').setInputFiles({ name: 'lata.png', mimeType: 'image/png', buffer })
+  const area = p.getByLabel(/^Foto com a moldura/)
+  const centro = () =>
+    area.evaluate((t: HTMLCanvasElement) => [...t.getContext('2d')!.getImageData(t.width / 2, t.height * 0.36, 1, 1).data].slice(0, 3))
+  await expect.poll(async () => Math.min(...(await centro()))).toBeGreaterThan(240) // o círculo branco da lata fictícia
+  const previa = () => p.getByLabel('Prévia da lata vestida com a foto').evaluate((t: HTMLCanvasElement) => t.toDataURL())
+  const antes = await previa()
+  const c = (await area.boundingBox())!
+  await p.mouse.move(c.x + c.width / 2, c.y + 150)
+  await p.mouse.down()
+  await p.mouse.move(c.x + c.width / 2 + 12, c.y + 150, { steps: 4 })
+  await p.mouse.up()
+  await expect.poll(previa).not.toBe(antes)
+  await p.getByRole('button', { name: 'Usar esta foto' }).click()
+  await p.getByRole('button', { name: 'Salvar produto' }).click()
+  await expect(p.getByRole('dialog', { name: 'Editar produto' })).toHaveCount(0)
+  await p.getByRole('button', { name: 'Fechar' }).click()
+  await expect(lata(p)).not.toHaveAttribute('src', desenho!)
+  await p.close()
+
+  p = await context.newPage()
+  await p.goto('./')
+  await expect.poll(async () => (await lata(p).getAttribute('src'))?.includes('png') && (await lata(p).getAttribute('src')) !== desenho).toBe(true)
+  await registrarLata(p).click()
+  await expect(total(p)).toHaveText('1')
+  expect(gh.fotos()).toHaveLength(0)
+
+  gh.online = true
+  await context.setOffline(false)
+  await expect.poll(() => gh.fotos().length, { timeout: 15000 }).toBe(1)
+  await expect(p.getByText(/Sincronizado às/)).toBeVisible()
+  const [caminho, jpeg] = gh.fotos()[0]!
+  expect(caminho).toMatch(/^fotos\/[0-9a-f-]{36}\.jpg$/)
+  expect(jpeg.subarray(0, 3).toString('hex')).toBe('ffd8ff')
+  expect(jpeg.length).toBeLessThan(600_000)
+  expect(jpeg.includes('Exif')).toBe(false)
+  expect(gh.itens('dados/teste.json')).toHaveLength(1)
+
+  const outro = await browser.newContext()
+  await rede(outro, gh)
+  const q = await outro.newPage()
+  await q.goto('./')
+  await conectar(q)
+  await expect.poll(async () => (await lata(q).getAttribute('src')) !== desenho && (await lata(q).getAttribute('src'))?.includes('png')).toBe(true)
+  await outro.close()
+})
+
+test('vitrine põe um sabor na geladeira, foca nele e tira sem perder registros', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Catálogo' }).click()
+  await page.getByRole('button', { name: 'Sabores do Brasil' }).click()
+  const vitrine = page.getByRole('dialog', { name: 'Sabores do Brasil' })
+  await vitrine.getByText('Mango Loco').click()
+  await expect(vitrine.getByText('Monster Mango Loco entrou na geladeira.')).toBeVisible()
+  await vitrine.getByRole('button', { name: 'Fechar' }).click()
+  await page.getByRole('button', { name: 'Fechar' }).click()
+  await expect(page.getByRole('heading', { name: 'Monster Mango Loco' })).toBeVisible()
+  await registrarLata(page).click()
+  await expect(total(page)).toHaveText('1')
+  await page.getByRole('button', { name: 'Catálogo' }).click()
+  await page.getByRole('button', { name: 'Sabores do Brasil' }).click()
+  await vitrine.getByText('Mango Loco').click()
+  await vitrine.getByRole('button', { name: 'Fechar' }).click()
+  await page.getByRole('button', { name: 'Fechar' }).click()
+  await expect(page.getByRole('button', { name: 'Monster Mango Loco' })).toHaveCount(0)
+  await expect(total(page)).toHaveText('1')
 })
 
 test('alvos de toque têm pelo menos 48 px', async ({ page }) => {

@@ -1,16 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
-import { miniatura } from './cena/rotulo'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { desfazer, focar, JANELA_DESFAZER, limparLotes, motor, registrar, useLoja, type PedidoRegistro } from './estado/loja'
 import { cafeinaPara, favoritos } from './nucleo/catalogo'
 import { anoDe, diaDe, textoHora } from './nucleo/tempo'
-import type { Recipiente } from './nucleo/tipos'
+import type { Produto, Recipiente } from './nucleo/tipos'
 import { Ajustes } from './ui/Ajustes'
 import { Catalogo } from './ui/Catalogo'
 import { Contador } from './ui/Contador'
 import { Formulario } from './ui/Formulario'
 import { Historico } from './ui/Historico'
 import { Palco } from './ui/Palco'
-import { Icone } from './ui/pecas'
+import { Icone, Miniatura } from './ui/pecas'
 import { ehNoite, somDeAbrir, usePreferencias, vibrar } from './ui/preferencias'
 
 type Aberta = 'historico' | 'catalogo' | 'ajustes' | { recipiente: Recipiente } | null
@@ -71,6 +70,25 @@ function BarraDesfazer() {
         Desfazer
       </button>
       <i key={lote.ids[0]} aria-hidden style={{ animationDuration: `${JANELA_DESFAZER}ms` }} />
+    </div>
+  )
+}
+
+function Prateleira({ latas, foco }: { latas: Produto[]; foco: string }) {
+  const caixa = useRef<HTMLDivElement>(null)
+  // A lata em foco nunca fica escondida para fora da prateleira.
+  useEffect(() => {
+    const c = caixa.current
+    const b = c?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (c && b && (b.offsetLeft < c.scrollLeft || b.offsetLeft + b.offsetWidth > c.scrollLeft + c.clientWidth)) c.scrollLeft = b.offsetLeft - c.clientWidth / 2 + b.offsetWidth / 2
+  }, [foco, latas.length])
+  return (
+    <div ref={caixa} className="sabores" data-cheia={latas.length > 3} role="group" aria-label="Escolher lata">
+      {latas.map((p) => (
+        <button key={p.id} type="button" aria-pressed={p.id === foco} aria-label={`${p.marca} ${p.nome}`} onClick={() => focar(p.id)}>
+          <Miniatura produto={p} />
+        </button>
+      ))}
     </div>
   )
 }
@@ -164,15 +182,7 @@ export function App() {
       {produto && pronto ? (
         <>
           <Palco produto={produto} noite={noite} aoPuxar={() => gravar({ produto, recipiente: 'lata' })} />
-          {ativos.length > 1 && (
-            <div className="sabores" role="group" aria-label="Escolher lata">
-              {ativos.map((p) => (
-                <button key={p.id} type="button" aria-pressed={p.id === produto.id} aria-label={`${p.marca} ${p.nome}`} onClick={() => focar(p.id)}>
-                  <img src={miniatura(p)} alt="" />
-                </button>
-              ))}
-            </div>
-          )}
+          {ativos.length > 1 && <Prateleira latas={ativos} foco={produto.id} />}
           <div className="prateleira" aria-hidden />
           <section className="etiqueta" aria-label="Lata em foco">
             <h2>
@@ -181,7 +191,7 @@ export function App() {
             <p>
               {produto.mlPadrao} ml
               <br />
-              {mg === null ? 'cafeína a confirmar' : `${produto.confirmarRotulo ? 'cerca de ' : ''}${mg} mg`}
+              {mg === null ? 'cafeína a confirmar' : mg === 0 ? 'sem cafeína' : `${produto.confirmarRotulo ? 'cerca de ' : ''}${mg} mg`}
             </p>
           </section>
           <section className="controles" aria-label="Registrar">

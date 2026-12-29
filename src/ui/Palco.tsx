@@ -1,6 +1,7 @@
 import gsap from 'gsap'
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { avisarGesto, gesto, ouvirGesto, resistencia } from '../cena/gesto'
+import { visualDe } from '../cena/fotos'
 import { desenharLata } from '../cena/rotulo'
 import { useLoja } from '../estado/loja'
 import { paletaDe } from '../nucleo/catalogo'
@@ -26,6 +27,7 @@ class Protecao extends Component<{ children: ReactNode; aoFalhar: () => void }, 
 function Lata2D({ produto, oculta }: { produto: Produto; oculta: boolean }) {
   const caixa = useRef<HTMLDivElement>(null)
   const anel = useRef<SVGSVGElement>(null)
+  const visual = visualDe(produto)
   useEffect(() => {
     const el = caixa.current
     if (!el) return
@@ -33,7 +35,7 @@ function Lata2D({ produto, oculta }: { produto: Produto; oculta: boolean }) {
     tela.className = 'lata2d-tela'
     el.querySelector('canvas')?.remove()
     el.prepend(tela)
-  }, [produto])
+  }, [produto, visual])
   useEffect(
     () =>
       ouvirGesto(() => {

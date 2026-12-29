@@ -1,3 +1,4 @@
+import { linhas, PALETAS_SABOR, type Linha } from './sabores'
 import type { Colecao, Produto } from './tipos'
 
 export interface Paleta {
@@ -5,12 +6,14 @@ export interface Paleta {
   nome: string
   /** fundo, meio, brilho, detalhe */
   cores: [string, string, string, string]
+  /** Só na Abissal: cor do fundo quando o rótulo não é escuro. */
+  agua?: string
 }
 
-/** Paletas originais. Nenhuma reproduz a embalagem de um produto real. */
+/** Paletas originais. As cores lembram sabores; nenhum desenho reproduz uma embalagem. */
 export const PALETAS: Record<Colecao, Paleta[]> = {
   abissal: [
-    { id: 'fossa', nome: 'Fossa', cores: ['#04262b', '#0c6a5b', '#8dffb0', '#e9ffd6'] },
+    { id: 'fossa', nome: 'Fossa', cores: ['#04100a', '#0d3a1c', '#6dff2e', '#ecffd2'] },
     { id: 'coral', nome: 'Coral', cores: ['#3a0d22', '#c22f4e', '#ff9d7a', '#fff0d9'] },
     { id: 'geleira', nome: 'Geleira', cores: ['#0b2f57', '#2f86c9', '#a8ecff', '#ffffff'] },
     { id: 'ambar', nome: 'Âmbar', cores: ['#40200a', '#c96a12', '#ffd35c', '#fff6cf'] },
@@ -29,13 +32,15 @@ export const PALETAS: Record<Colecao, Paleta[]> = {
 
 export function paletaDe(p: Pick<Produto, 'colecao' | 'paleta'>): Paleta {
   const lista = PALETAS[p.colecao]
-  return lista.find((x) => x.id === p.paleta) ?? lista[0]!
+  return lista.find((x) => x.id === p.paleta) ?? PALETAS_SABOR.get(p.paleta) ?? lista[0]!
 }
 
 export const VOLUMES = [200, 250, 300, 473] as const
 
 /** Data fixa e antiga: qualquer edição feita por você vence o valor inicial. */
 const SEMENTE = '2026-01-01T00:00:00.000Z'
+/** Valor inicial corrigido depois da primeira versão: vence a semente, perde para você. */
+const SEMENTE_2 = '2026-01-02T00:00:00.000Z'
 
 const base = {
   mlPadrao: 473,
@@ -62,13 +67,20 @@ export const INICIAIS: Produto[] = [
     ...base,
     id: '27000000-0000-4000-8000-000000000002',
     marca: 'Baly',
-    nome: 'Original',
+    nome: 'Tradicional',
     colecao: 'frequencia',
-    paleta: 'grave',
-    cafeinaPor100ml: null, // sem fonte confiável: não inventar
+    paleta: 's200',
+    cafeinaPor100ml: 32, // 64 mg por 200 ml, segundo balybrasil.com.br
     favoritoEm: '2026-01-01T00:00:01.000Z',
+    atualizadoEm: SEMENTE_2,
   },
 ]
+
+/** Tudo o que dá para pôr na geladeira com um toque. */
+export const SABORES: Linha[] = linhas(base).map((l) => {
+  const inicial = l.titulo === 'Monster Energy' ? INICIAIS[0] : l.titulo === 'Baly' ? INICIAIS[1] : undefined
+  return inicial ? { ...l, produtos: [inicial, ...l.produtos] } : l
+})
 
 export function cafeinaPara(p: Pick<Produto, 'cafeinaPor100ml'>, ml: number): number | null {
   return p.cafeinaPor100ml === null ? null : Math.round((p.cafeinaPor100ml * ml) / 100)

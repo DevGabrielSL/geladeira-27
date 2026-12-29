@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { miniatura } from '../cena/rotulo'
 import { editar, registrar, useLoja } from '../estado/loja'
 import { cafeinaPara, VOLUMES } from '../nucleo/catalogo'
 import { deCampoLocal, isoSaoPaulo, paraCampoLocal } from '../nucleo/tempo'
 import type { Produto, Recipiente, Registro } from '../nucleo/tipos'
-import { Gaveta, Icone, lerNumero, Opcoes } from './pecas'
+import { Gaveta, Icone, lerNumero, Miniatura, Opcoes } from './pecas'
 
 /** Serve para registrar com detalhes e para editar um registro existente. */
 export function Formulario({ aoFechar, registro, inicial }: { aoFechar: () => void; registro?: Registro; inicial?: { produtoId: string; recipiente: Recipiente } }) {
@@ -73,7 +72,7 @@ export function Formulario({ aoFechar, registro, inicial }: { aoFechar: () => vo
               <label key={p.id} className="lata-opcao">
                 <input type="radio" name="produto" checked={p.id === produtoId} onChange={() => setProdutoId(p.id)} />
                 <span>
-                  <img src={miniatura(p)} alt="" />
+                  <Miniatura produto={p} />
                   <b>{p.marca}</b>
                   {p.nome}
                 </span>
@@ -116,7 +115,7 @@ export function Formulario({ aoFechar, registro, inicial }: { aoFechar: () => vo
           </div>
         )}
         <p className="ajuda">
-          {cafeina === null ? 'Cafeína não informada para este produto.' : `Cerca de ${cafeina * quantidade} mg de cafeína.`}
+          {cafeina === null ? 'Cafeína não informada para este produto.' : cafeina === 0 ? 'Sem cafeína.' : `Cerca de ${cafeina * quantidade} mg de cafeína.`}
           {produto?.confirmarRotulo ? ' Confirme no rótulo e ajuste no catálogo.' : ''}
         </p>
         {erro && (

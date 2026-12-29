@@ -29,7 +29,16 @@ Regras da fusão: exclusão vence sempre; entre duas edições, vence a mais rec
 |---|---|
 | `dados/2027.json` | Registros do ano |
 | `dados/catalogo.json` | Produtos |
+| `fotos/<id>.jpg` | Fotos usadas como rótulo |
 | `dados/teste.json` | Registros de teste, inclusive tudo antes de 01/01/2027 |
+
+## Fotos das latas
+
+Os rótulos que vêm no app são desenhos próprios. Quem quiser a arte real fotografa a lata: o app recorta, desenrola o cilindro, comprime e descarta os metadados da câmera, tudo no aparelho.
+
+- A foto vai só para o repositório privado, e o app confirma que ele é privado antes de cada envio.
+- **Nunca adicione fotos ou imagens de embalagens a este repositório.** Ele é público e a arte pertence às marcas. Os testes usam uma lata fictícia (`scripts/lata-ficticia.mjs`).
+- Trocar uma foto cria outro arquivo. A antiga continua no repositório privado até você apagá-la lá.
 
 ## Segurança
 

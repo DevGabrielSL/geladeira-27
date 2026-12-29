@@ -6,6 +6,7 @@ import { useLoja } from '../estado/loja'
 import { paletaDe } from '../nucleo/catalogo'
 import type { Produto } from '../nucleo/tipos'
 import { menosMovimento, relatarQuadros, type Qualidade } from '../ui/preferencias'
+import { visualDe } from './fotos'
 import { gesto, ouvirGesto } from './gesto'
 import { desenharRotulo, PERFIL } from './rotulo'
 
@@ -222,13 +223,14 @@ function Lata({ produto, qualidade, noite, aoPronto }: { produto: Produto; quali
   )
   useEffect(() => () => Object.values(geo).forEach((g) => g.dispose()), [geo])
 
+  const visual = visualDe(produto)
   const rotulo = useMemo(() => {
     const t = new THREE.CanvasTexture(desenharRotulo(produto, baixa ? 1024 : 2048))
     t.colorSpace = THREE.SRGBColorSpace
     t.wrapS = THREE.RepeatWrapping
     t.anisotropy = baixa ? 2 : 8
     return t
-  }, [produto.id, produto.colecao, produto.paleta, baixa]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visual, baixa]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => rotulo.dispose(), [rotulo])
 
   const normais = useMemo(() => (baixa ? null : gotas(alta ? 1024 : 512)), [alta, baixa])
@@ -314,7 +316,7 @@ function Lata({ produto, qualidade, noite, aoPronto }: { produto: Produto; quali
     if (menosMovimento()) return void aplicarRef.current()
     const t = gsap.fromTo(p, { troca: -2.4, salto: 0.05 }, { troca: 0, salto: 0, duration: 0.75, ease: 'power3.out', onUpdate: () => aplicarRef.current() })
     return () => void t.kill()
-  }, [produto.id, produto.paleta, produto.colecao, p, aoPronto])
+  }, [visual, p, aoPronto])
 
   useEffect(() => {
     const medir = (ativo: boolean) => {

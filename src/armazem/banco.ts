@@ -1,7 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { INICIAIS } from '../nucleo/catalogo'
 import { canonico, vencedor } from '../nucleo/fusao'
-import type { Produto, Registro, Sincronizavel } from '../nucleo/tipos'
+import type { Foto, Produto, Registro, Sincronizavel } from '../nucleo/tipos'
 
 /** Prefixo exclusivo: outros apps do mesmo domínio dividem a origem com este. */
 export const NOME_BANCO = 'geladeira27'
@@ -22,19 +22,28 @@ interface Esquema extends DBSchema {
   produtos: { key: string; value: Produto }
   pendentes: { key: string; value: Pendente; indexes: { loja: Loja } }
   meta: { key: string; value: unknown }
+  fotos: { key: string; value: Foto; indexes: { enviada: number } }
 }
 
 let conexao: Promise<IDBPDatabase<Esquema>> | null = null
 
 export function abrir(): Promise<IDBPDatabase<Esquema>> {
-  conexao ??= openDB<Esquema>(NOME_BANCO, 1, {
-    upgrade(db, _anterior, _nova, tx) {
-      db.createObjectStore('registros', { keyPath: 'id' })
-      db.createObjectStore('registros_teste', { keyPath: 'id' })
-      db.createObjectStore('produtos', { keyPath: 'id' })
-      db.createObjectStore('pendentes', { keyPath: 'chave' }).createIndex('loja', 'loja')
-      db.createObjectStore('meta')
-      for (const p of INICIAIS) void tx.objectStore('produtos').put(p)
+  conexao ??= openDB<Esquema>(NOME_BANCO, 2, {
+    async upgrade(db, anterior, _nova, tx) {
+      if (anterior < 1) {
+        db.createObjectStore('registros', { keyPath: 'id' })
+        db.createObjectStore('registros_teste', { keyPath: 'id' })
+        db.createObjectStore('produtos', { keyPath: 'id' })
+        db.createObjectStore('pendentes', { keyPath: 'chave' }).createIndex('loja', 'loja')
+        db.createObjectStore('meta')
+      }
+      if (anterior < 2) db.createObjectStore('fotos', { keyPath: 'id' }).createIndex('enviada', 'enviada')
+      // Só troca o valor inicial que você nunca editou.
+      const produtos = tx.objectStore('produtos')
+      for (const p of INICIAIS) {
+        const atual = await produtos.get(p.id)
+        if (!atual || atual.atualizadoEm < p.atualizadoEm) await produtos.put(p)
+      }
     },
     blocking() {
       // Outra aba quer atualizar o banco: solta a conexão e reabre no próximo uso.
@@ -144,6 +153,40 @@ export async function contarPendentes(lojas: readonly Loja[]): Promise<number> {
   const db = await abrir()
   const n = await Promise.all(lojas.map((l) => db.countFromIndex('pendentes', 'loja', l)))
   return n.reduce((a, b) => a + b, 0)
+}
+
+export async function gravarFoto(f: Foto): Promise<void> {
+  const tx = (await abrir()).transaction('fotos', 'readwrite', { durability: 'strict' })
+  void tx.store.put(f)
+  await tx.done
+}
+
+export async function lerFoto(id: string): Promise<Foto | undefined> {
+  return (await abrir()).get('fotos', id)
+}
+
+export async function idsDasFotos(): Promise<string[]> {
+  return (await abrir()).getAllKeys('fotos')
+}
+
+export async function fotosPorEnviar(): Promise<Foto[]> {
+  return (await abrir()).getAllFromIndex('fotos', 'enviada', 0)
+}
+
+export async function contarFotosPorEnviar(): Promise<number> {
+  return (await abrir()).countFromIndex('fotos', 'enviada', 0)
+}
+
+/** Se a foto foi trocada durante o envio, ela já não existe aqui e continua assim. */
+export async function marcarEnviada(id: string): Promise<void> {
+  const tx = (await abrir()).transaction('fotos', 'readwrite')
+  const f = await tx.store.get(id)
+  if (f) void tx.store.put({ ...f, enviada: 1 })
+  await tx.done
+}
+
+export async function apagarFotoLocal(id: string): Promise<void> {
+  await (await abrir()).delete('fotos', id)
 }
 
 export async function lerMeta<T>(chave: string): Promise<T | undefined> {

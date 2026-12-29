@@ -34,16 +34,18 @@ export interface ArquivoRemoto {
   sha: string
 }
 
-export function paraBase64(texto: string): string {
-  const bytes = new TextEncoder().encode(texto)
+export const paraBase64 = (texto: string) => bytesParaBase64(new TextEncoder().encode(texto))
+
+export function bytesParaBase64(bytes: Uint8Array): string {
   let s = ''
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   return btoa(s)
 }
 
-export function deBase64(b64: string): string {
-  const bin = atob(b64.replace(/\s/g, ''))
-  return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))
+export const deBase64 = (b64: string) => new TextDecoder('utf-8', { fatal: true }).decode(base64ParaBytes(b64))
+
+export function base64ParaBytes(b64: string): Uint8Array<ArrayBuffer> {
+  return Uint8Array.from(atob(b64.replace(/\s/g, '')), (c) => c.charCodeAt(0))
 }
 
 export class GitHub {
@@ -89,6 +91,10 @@ export class GitHub {
 
   /** null = o repositório responde, mas o arquivo ainda não existe. */
   async ler(caminho: string): Promise<ArquivoRemoto | null> {
+    return this.baixar(caminho, deBase64)
+  }
+
+  private async baixar<T>(caminho: string, abrir: (b64: string) => T): Promise<{ texto: T; sha: string } | null> {
     const r = await this.pedir(`${this.raiz}/contents/${caminho}`)
     if (r.status === 404) {
       await this.repositorio() // separa "arquivo novo" de "sem acesso ao repositório"
@@ -97,11 +103,11 @@ export class GitHub {
     if (!r.ok) throw new ErroSync('rede', `Resposta inesperada do GitHub (${r.status}).`)
     try {
       const j = (await r.json()) as { sha: string; content?: string; encoding?: string }
-      if (j.encoding === 'base64' && j.content !== undefined) return { texto: deBase64(j.content), sha: j.sha }
+      if (j.encoding === 'base64' && j.content !== undefined) return { texto: abrir(j.content), sha: j.sha }
       // Acima de 1 MB a Contents API não devolve o conteúdo; o blob devolve.
       const b = await this.pedir(`${this.raiz}/git/blobs/${j.sha}`)
       if (!b.ok) throw new ErroSync('rede', `Resposta inesperada do GitHub (${b.status}).`)
-      return { texto: deBase64(((await b.json()) as { content: string }).content), sha: j.sha }
+      return { texto: abrir(((await b.json()) as { content: string }).content), sha: j.sha }
     } catch (e) {
       if (e instanceof ErroSync) throw e
       throw new ErroSync('formato', `O arquivo ${caminho} não pôde ser lido.`)
@@ -109,9 +115,13 @@ export class GitHub {
   }
 
   async gravar(caminho: string, texto: string, sha: string | null, mensagem: string): Promise<string> {
+    return this.enviar(caminho, paraBase64(texto), sha, mensagem)
+  }
+
+  private async enviar(caminho: string, content: string, sha: string | null, mensagem: string): Promise<string> {
     const r = await this.pedir(`${this.raiz}/contents/${caminho}`, {
       method: 'PUT',
-      body: { message: mensagem, content: paraBase64(texto), ...(sha ? { sha } : {}) },
+      body: { message: mensagem, content, ...(sha ? { sha } : {}) },
     })
     if (r.status === 409 || r.status === 422) throw new ErroSync('conflito', 'Outro aparelho gravou primeiro.')
     if (r.status === 404) throw new ErroSync('permissao', 'O token não consegue gravar neste repositório.')
@@ -119,6 +129,19 @@ export class GitHub {
     const j = (await r.json().catch(() => null)) as { content?: { sha?: string } } | null
     if (!j?.content?.sha) throw new ErroSync('rede', 'O GitHub não confirmou a gravação.')
     return j.content.sha
+  }
+
+  async lerFoto(id: string): Promise<ArrayBuffer | null> {
+    return (await this.baixar(`fotos/${id}.jpg`, base64ParaBytes))?.texto.buffer ?? null
+  }
+
+  /** O nome é um UUID: se o arquivo já existe, um envio anterior deu certo. */
+  async gravarFoto(id: string, bytes: ArrayBuffer): Promise<void> {
+    try {
+      await this.enviar(`fotos/${id}.jpg`, bytesParaBase64(new Uint8Array(bytes)), null, 'foto de rótulo')
+    } catch (e) {
+      if (!(e instanceof ErroSync) || e.codigo !== 'conflito' || !(await this.lerFoto(id))) throw e
+    }
   }
 
   async repositorio(): Promise<void> {

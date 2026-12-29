@@ -3,7 +3,7 @@ import type { Registro } from '../src/nucleo/tipos'
 
 /** GitHub simulado com as regras que importam: sha, 409, 422, 404 e 401. */
 export class GitHubFalso {
-  arquivos = new Map<string, { texto: string; sha: string }>()
+  arquivos = new Map<string, { texto: string; sha: string; bytes: Buffer }>()
   commits: { caminho: string; mensagem: string }[] = []
   online = true
   tokenValido = true
@@ -15,12 +15,17 @@ export class GitHubFalso {
   antesDoPut: (() => void | Promise<void>) | null = null
   conflitos = 0
 
-  static sha(texto: string): string {
-    return createHash('sha1').update(`blob ${Buffer.byteLength(texto)}\0${texto}`).digest('hex')
+  static sha(bytes: Buffer): string {
+    return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
   }
 
-  por(caminho: string, texto: string): void {
-    this.arquivos.set(caminho, { texto, sha: GitHubFalso.sha(texto) })
+  por(caminho: string, conteudo: string | Buffer): void {
+    const bytes = Buffer.from(conteudo as string)
+    this.arquivos.set(caminho, { texto: bytes.toString('utf8'), sha: GitHubFalso.sha(bytes), bytes })
+  }
+
+  fotos(): [string, Buffer][] {
+    return [...this.arquivos].filter(([c]) => c.startsWith('fotos/')).map(([c, a]) => [c, a.bytes])
   }
 
   itens(caminho: string): Registro[] {
@@ -42,7 +47,7 @@ export class GitHubFalso {
     const caminho = decodeURIComponent(m[2]!)
     if (metodo === 'GET') {
       const a = this.arquivos.get(caminho)
-      return a ? json({ sha: a.sha, encoding: 'base64', content: Buffer.from(a.texto).toString('base64') }) : json({}, 404)
+      return a ? json({ sha: a.sha, encoding: 'base64', content: a.bytes.toString('base64') }) : json({}, 404)
     }
     const gancho = this.antesDoPut
     this.antesDoPut = null
@@ -51,13 +56,13 @@ export class GitHubFalso {
     const atual = this.arquivos.get(caminho)
     if (atual && !corpo.sha) return (this.conflitos++, json({ message: '"sha" wasn\'t supplied' }, 422))
     if ((atual?.sha ?? undefined) !== corpo.sha) return (this.conflitos++, json({ message: 'does not match' }, 409))
-    const texto = Buffer.from(corpo.content, 'base64').toString('utf8')
-    this.por(caminho, texto)
+    const bytes = Buffer.from(corpo.content, 'base64')
+    this.por(caminho, bytes)
     this.commits.push({ caminho, mensagem: corpo.message })
     if (this.perderProximaResposta) {
       this.perderProximaResposta = false
       throw new TypeError('Failed to fetch')
     }
-    return json({ content: { sha: GitHubFalso.sha(texto) } }, atual ? 200 : 201)
+    return json({ content: { sha: GitHubFalso.sha(bytes) } }, atual ? 200 : 201)
   }
 }

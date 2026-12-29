@@ -68,10 +68,11 @@ describe('fusão', () => {
 })
 
 describe('catálogo e formato', () => {
-  it('Monster tem cerca de 154 mg por lata e Baly fica sem valor', () => {
+  it('Monster e Baly usam os valores oficiais por 200 ml', () => {
     expect(cafeinaPara(INICIAIS[0]!, 473)).toBe(154)
     expect(cafeinaPara(INICIAIS[0]!, 200)).toBe(65)
-    expect(cafeinaPara(INICIAIS[1]!, 473)).toBeNull()
+    expect(cafeinaPara(INICIAIS[1]!, 200)).toBe(64)
+    expect(cafeinaPara({ cafeinaPor100ml: null }, 473)).toBeNull()
     expect(INICIAIS.every((p) => p.confirmarRotulo && ehProduto(p))).toBe(true)
   })
   it('preserva acentos ao ir e voltar do GitHub', () => {

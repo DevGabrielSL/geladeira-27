@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react'
-import { miniatura } from '../cena/rotulo'
 import { excluir, restaurar, useLoja } from '../estado/loja'
 import { diaDe, textoDia, textoHora } from '../nucleo/tempo'
 import type { Registro } from '../nucleo/tipos'
 import { Formulario } from './Formulario'
-import { dinheiro, Gaveta, Icone, Opcoes } from './pecas'
+import { dinheiro, Gaveta, Icone, Miniatura, Opcoes } from './pecas'
 
 type Filtro = 'tudo' | 'lata' | 'copo' | 'excluidos'
 const limpo = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -59,7 +58,7 @@ export function Historico({ aoFechar }: { aoFechar: () => void }) {
               const nome = p ? `${p.marca} ${p.nome}` : 'Produto removido'
               return (
                 <li key={r.id} className="linha">
-                  {p && <img src={miniatura(p)} alt="" />}
+                  {p && <Miniatura produto={p} />}
                   <div>
                     <b>{nome}</b>
                     <span>

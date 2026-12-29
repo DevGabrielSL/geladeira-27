@@ -1,6 +1,7 @@
 // Tira capturas do build para a crítica visual. Uso: node scripts/capturar.mjs [filtro]
 import { mkdirSync } from 'node:fs'
 import { chromium } from '@playwright/test'
+import { desenharFicticia } from './lata-ficticia.mjs'
 
 const URL_APP = process.env.URL_APP ?? 'http://localhost:4173/geladeira-27/'
 const filtro = process.argv[2] ?? ''
@@ -15,18 +16,59 @@ const varios = (n) => async (p) => {
   await p.waitForTimeout(2600)
 }
 
+const vitrine = async (p) => {
+  await p.getByRole('button', { name: 'Catálogo' }).click()
+  await p.getByRole('button', { name: 'Sabores do Brasil' }).click()
+  await p.waitForTimeout(2500)
+}
+const rolar = (y) => async (p) => {
+  await vitrine(p)
+  await p.locator('dialog[aria-label="Sabores do Brasil"] .gaveta-conteudo').evaluate((e, y) => e.scrollTo(0, y), y)
+  await p.waitForTimeout(300)
+}
+const sabor = (nome) => async (p) => {
+  await vitrine(p)
+  await p.getByRole('dialog', { name: 'Sabores do Brasil' }).getByText(nome, { exact: true }).click()
+  await p.getByRole('dialog', { name: 'Sabores do Brasil' }).getByRole('button', { name: 'Fechar' }).click()
+  await p.getByRole('button', { name: 'Fechar' }).click()
+  await p.waitForTimeout(1500)
+}
+const recorte = async (p) => {
+  const buffer = Buffer.from(await p.evaluate(desenharFicticia), 'base64')
+  await p.getByRole('button', { name: 'Catálogo' }).click()
+  await p.getByRole('button', { name: 'Editar Monster Original' }).click()
+  await p.getByLabel('Escolher imagem').setInputFiles({ name: 'lata.png', mimeType: 'image/png', buffer })
+  await p.waitForTimeout(1200)
+}
+const vestida = async (p) => {
+  await recorte(p)
+  await p.getByRole('button', { name: 'Usar esta foto' }).click()
+  await p.getByRole('button', { name: 'Salvar produto' }).click()
+  await p.getByRole('dialog', { name: 'Editar produto' }).waitFor({ state: 'detached' })
+  await p.getByRole('button', { name: 'Fechar' }).click()
+  await p.waitForTimeout(1500)
+}
+
 const cenas = [
+  ['foto-recorte', celular, 'dia', recorte],
+  ['foto-ficha', celular, 'dia', async (p) => { await p.getByRole('button', { name: 'Catálogo' }).click(); await p.getByRole('button', { name: 'Editar Monster Original' }).click(); await p.waitForTimeout(700) }],
+  ['foto-vestida', celular, 'dia', vestida],
+  ['sabor-vitrine', celular, 'dia', vitrine],
+  ['sabor-vitrine-2', celular, 'noite', rolar(900)],
+  ['sabor-ultra', celular, 'dia', sabor('Ultra White')],
+  ['sabor-mango', celular, 'dia', sabor('Mango Loco')],
+  ['sabor-notebook', notebook, 'dia', sabor('Melancia')],
   ['celular-dia', celular, 'dia', async () => {}],
   ['celular-jato', celular, 'dia', async (p) => { await varios(11)(p); await registrar(p).click(); await p.waitForTimeout(330) }],
   ['celular-anel', celular, 'dia', async (p) => {
     const c = await p.locator('.alcance').boundingBox()
     await p.mouse.move(c.x + c.width / 2, c.y + 90); await p.mouse.down(); await p.mouse.move(c.x + c.width / 2, c.y - 15, { steps: 10 }); await p.waitForTimeout(200)
   }],
-  ['celular-noite', celular, 'noite', async (p) => { await p.getByRole('button', { name: 'Baly Original' }).click(); await varios(27)(p) }],
+  ['celular-noite', celular, 'noite', async (p) => { await p.getByRole('button', { name: 'Baly Tradicional' }).click(); await varios(27)(p) }],
   ['celular-detalhes', celular, 'dia', async (p) => { await p.getByRole('button', { name: 'Detalhes' }).click(); await p.waitForTimeout(500) }],
   ['celular-ajustes', celular, 'dia', async (p) => { await p.getByRole('button', { name: 'Ajustes' }).click(); await p.waitForTimeout(500) }],
   ['notebook-dia', notebook, 'dia', varios(3)],
-  ['notebook-noite', notebook, 'noite', async (p) => { await p.getByRole('button', { name: 'Baly Original' }).click(); await varios(148)(p) }],
+  ['notebook-noite', notebook, 'noite', async (p) => { await p.getByRole('button', { name: 'Baly Tradicional' }).click(); await varios(148)(p) }],
 ].filter(([n]) => n.includes(filtro))
 
 async function tirar([nome, tela, luz, agir]) {

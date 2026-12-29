@@ -34,4 +34,14 @@ export interface Produto extends Sincronizavel {
   confirmarRotulo: boolean
   favoritoEm: string | null
   arquivadoEm: string | null
+  /** Id da foto em fotos/<id>.jpg, no repositório privado. Ausente = rótulo desenhado. */
+  foto?: string | null
+}
+
+/** Uma foto nunca muda: recortar de novo cria outra, com outro id. */
+export interface Foto {
+  id: string
+  bytes: ArrayBuffer
+  /** 0 = ainda falta enviar. Número porque o índice do banco não aceita booleano. */
+  enviada: 0 | 1
 }

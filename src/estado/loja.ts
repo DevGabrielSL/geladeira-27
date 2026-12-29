@@ -1,9 +1,10 @@
 import { create } from 'zustand'
-import { alterar, apagarMeta, gravar, gravarMeta, lerMeta, todos, type Loja } from '../armazem/banco'
+import { alterar, apagarFotoLocal, apagarMeta, gravar, gravarFoto, gravarMeta, lerFoto, lerMeta, todos, type Loja } from '../armazem/banco'
+import { decodificar, guardarFoto, temFoto } from '../cena/fotos'
 import { cafeinaPara, favoritos } from '../nucleo/catalogo'
 import { proximaVersao } from '../nucleo/fusao'
 import { ANO_INICIAL, anoDe, ateMeiaNoite, diaDe, isoSaoPaulo } from '../nucleo/tempo'
-import type { Modo, Produto, Recipiente, Registro } from '../nucleo/tipos'
+import type { Foto, Modo, Produto, Recipiente, Registro } from '../nucleo/tipos'
 import { GitHub, type Acesso } from '../sync/github'
 import { Motor, type EstadoSync } from '../sync/motor'
 
@@ -50,6 +51,8 @@ export interface Estado {
   hoje: string
   dispositivo: string
   evento: Evento | null
+  /** Sobe a cada foto decodificada: quem desenha latas redesenha. */
+  fotosProntas: number
 }
 
 export const useLoja = create<Estado>(() => ({
@@ -67,6 +70,7 @@ export const useLoja = create<Estado>(() => ({
   hoje: diaDe(),
   dispositivo: '',
   evento: null,
+  fotosProntas: 0,
 }))
 
 const ler = useLoja.getState
@@ -92,10 +96,27 @@ export const motor = new Motor({
 })
 
 async function recarregar(loja: Loja): Promise<void> {
-  if (loja === 'produtos') mudar({ produtos: await todos('produtos') })
-  else if (loja === lojaDo(ler().modo)) {
+  if (loja === 'produtos') {
+    mudar({ produtos: await todos('produtos') })
+    void prepararFotos()
+  } else if (loja === lojaDo(ler().modo)) {
     const registros = await todos(loja)
     if (loja === lojaDo(ler().modo)) mudar({ registros })
+  }
+}
+
+/** Uma foto ausente ou estragada não atrapalha: a lata fica com o rótulo desenhado. */
+async function prepararFotos(): Promise<void> {
+  for (const { foto, arquivadoEm } of ler().produtos) {
+    if (!foto || arquivadoEm || temFoto(foto)) continue
+    try {
+      const f = await lerFoto(foto)
+      if (!f) continue
+      guardarFoto(foto, await decodificar(f.bytes))
+      mudar((s) => ({ fotosProntas: s.fotosProntas + 1 }))
+    } catch {
+      continue
+    }
   }
 }
 
@@ -151,6 +172,8 @@ async function ligar(): Promise<void> {
     ligado = null
     return
   }
+
+  void prepararFotos()
 
   if (typeof BroadcastChannel !== 'undefined') {
     canal = new BroadcastChannel('geladeira27')
@@ -309,9 +332,11 @@ export async function editar(id: string, e: Edicao): Promise<void> {
   depoisDeGravar(lojaDo(modo))
 }
 
-export type DadosProduto = Pick<Produto, 'marca' | 'nome' | 'colecao' | 'paleta' | 'mlPadrao' | 'cafeinaPor100ml' | 'confirmarRotulo'>
+export type DadosProduto = Pick<Produto, 'marca' | 'nome' | 'colecao' | 'paleta' | 'mlPadrao' | 'cafeinaPor100ml' | 'confirmarRotulo' | 'foto'>
 
-export async function criarProduto(d: DadosProduto): Promise<Produto> {
+/** A foto entra no disco antes do produto que aponta para ela. */
+export async function criarProduto(d: DadosProduto, nova?: Foto | null): Promise<Produto> {
+  if (nova) await gravarFoto(nova)
   const v = new Date().toISOString()
   const p: Produto = { ...d, id: crypto.randomUUID(), favoritoEm: null, arquivadoEm: null, criadoEm: v, atualizadoEm: v, excluidoEm: null }
   await gravar('produtos', [p])
@@ -320,9 +345,22 @@ export async function criarProduto(d: DadosProduto): Promise<Produto> {
   return p
 }
 
-export async function editarProduto(id: string, d: Partial<DadosProduto & Pick<Produto, 'favoritoEm' | 'arquivadoEm'>>): Promise<void> {
+export async function editarProduto(id: string, d: Partial<DadosProduto & Pick<Produto, 'favoritoEm' | 'arquivadoEm'>>, nova?: Foto | null): Promise<void> {
+  if (nova) await gravarFoto(nova)
+  const antiga = ler().produtos.find((x) => x.id === id)?.foto
   const p = await alterar('produtos', id, (a) => ({ ...a, ...d, atualizadoEm: proximaVersao(a.atualizadoEm) }))
   if (p) mudar((s) => ({ produtos: s.produtos.map((x) => (x.id === id ? p : x)) }))
+  if (p && antiga && p.foto !== antiga) await apagarFotoLocal(antiga)
+  void prepararFotos()
+  depoisDeGravar('produtos')
+}
+
+/** Põe um sabor da vitrine na geladeira, ou traz de volta o que foi arquivado. */
+export async function porNaGeladeira(modelo: Produto): Promise<void> {
+  const atual = ler().produtos.find((p) => p.id === modelo.id)
+  if (atual) return editarProduto(modelo.id, { arquivadoEm: null })
+  await gravar('produtos', [modelo])
+  mudar((s) => ({ produtos: [...s.produtos, modelo] }))
   depoisDeGravar('produtos')
 }
 
