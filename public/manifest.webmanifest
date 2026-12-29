@@ -1,0 +1,21 @@
+{
+  "id": "/geladeira-27/",
+  "name": "Geladeira 27",
+  "short_name": "Geladeira",
+  "description": "Registro pessoal de energéticos em 2027.",
+  "lang": "pt-BR",
+  "start_url": "/geladeira-27/",
+  "scope": "/geladeira-27/",
+  "display": "standalone",
+  "background_color": "#dcebf1",
+  "theme_color": "#dcebf1",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icone-mascara-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Registrar 1º favorito", "short_name": "1º favorito", "url": "/geladeira-27/?registrar=1", "icons": [{ "src": "icone-192.png", "sizes": "192x192" }] },
+    { "name": "Registrar 2º favorito", "short_name": "2º favorito", "url": "/geladeira-27/?registrar=2", "icons": [{ "src": "icone-192.png", "sizes": "192x192" }] }
+  ]
+}

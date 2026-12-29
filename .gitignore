@@ -1,0 +1,14 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+capturas/
+*.log
+.env
+.env.*
+*.local
+# Dados pessoais nunca entram neste repositório público
+/dados/
+/fotos/
+geladeira-27-*.json
+geladeira-27-*.csv

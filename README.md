@@ -1,0 +1,55 @@
+# Geladeira 27
+
+PWA pessoal para registrar energéticos em 2027. Funciona offline e sincroniza com um repositório privado do GitHub.
+
+Este repositório tem **somente código**. Registros e fotos ficam em outro repositório, privado.
+
+## Rodar
+
+```sh
+npm ci
+npm run dev        # desenvolvimento
+npm test           # unidade: fusão, 409, fila, token, meia-noite e virada do ano
+npm run build
+npm run e2e        # ponta a ponta no Chrome, com o GitHub simulado
+npm run segredos   # procura tokens e dados pessoais no código e no build
+```
+
+## Como um registro viaja
+
+1. O gesto cria um UUID e grava no IndexedDB, junto com a marca de pendência, na mesma transação.
+2. A tela muda e a animação começa.
+3. Após 3 segundos sem novos registros, o app lê o arquivo do ano sem cache, funde por `id` e grava com o `sha` lido.
+4. Em caso de 409 ou 422, relê, funde de novo e tenta outra vez, com espera crescente.
+5. "Sincronizado" só aparece depois da resposta da API.
+
+Regras da fusão: exclusão vence sempre; entre duas edições, vence a mais recente. Se o arquivo remoto estiver ilegível, o app para e não sobrescreve nada.
+
+| Arquivo no repositório privado | Conteúdo |
+|---|---|
+| `dados/2027.json` | Registros do ano |
+| `dados/catalogo.json` | Produtos |
+| `dados/teste.json` | Registros de teste, inclusive tudo antes de 01/01/2027 |
+
+## Segurança
+
+- O token é digitado no app e fica somente no IndexedDB daquele aparelho. Não entra em exportações, URLs nem logs.
+- O app aceita apenas fine-grained tokens, recusa repositório público e testa leitura e escrita antes de salvar.
+- A CSP só permite scripts deste site e conexões com `api.github.com`.
+- Banco, caches e preferências usam o prefixo `geladeira27`, e o service worker só atua em `/geladeira-27/`.
+
+### Risco residual
+
+Guardar um token no navegador nunca é totalmente seguro.
+
+- **Mesma origem:** qualquer app publicado em `<conta>.github.io` pode ler o IndexedDB deste. Prefixos evitam colisões, não acesso. Uma falha em outro app do domínio expõe este token.
+- **Aparelho:** quem desbloqueia o aparelho, ou uma extensão maliciosa do navegador, pode chegar ao token.
+- **CSP por meta tag:** o GitHub Pages não permite cabeçalhos próprios, então `frame-ancestors` não pode ser aplicado.
+
+O que limita o dano: o token alcança um único repositório, só o conteúdo dele, e tem validade. O histórico do Git permite recuperar os dados. Se desconfiar de algo, revogue o token no GitHub. Um domínio próprio para este app eliminaria o risco da origem compartilhada.
+
+O GitHub não expõe a validade do token ao navegador, por isso o app pede a data.
+
+## Créditos
+
+Veja [CREDITOS.md](CREDITOS.md).
