@@ -31,13 +31,12 @@ function EstadoDaSync({ abrirAjustes }: { abrirAjustes: () => void }) {
   const sync = useLoja((s) => s.sync)
   const validade = useLoja((s) => s.conexao?.validade)
   const hoje = useLoja((s) => s.hoje)
-  const noBolao = useBolao((s) => s.dentro)
   const dias = validade ? Math.round((Date.parse(validade) - Date.parse(hoje)) / 86400000) : null
   const [tom, texto, acao] = ((): [string, string, () => void] => {
     switch (sync.fase) {
       case 'local':
-        // Quem só entrou no bolão não precisa de GitHub: não insiste.
-        return ['neutro', noBolao ? 'Salvo neste aparelho' : 'Salvo só neste aparelho. Conectar', abrirAjustes]
+        // Usar sem conta é uma escolha, não um problema: não insiste.
+        return ['neutro', 'Salvo neste aparelho', abrirAjustes]
       case 'pendente':
         return ['espera', sync.offline ? 'Sem internet. Salvo no aparelho' : 'Salvo no aparelho', () => void motor.sincronizar()]
       case 'sincronizando':
@@ -195,9 +194,9 @@ export function App() {
         <>
           <Palco produto={produto} noite={noite} aoPuxar={() => gravar({ produto, recipiente: 'lata' })} />
           {!produto.foto && (
-            <button type="button" className="vestir" aria-label="Pôr o logo real" onClick={() => setAberta('vestir')}>
+            <button type="button" className="vestir" aria-label="Pôr a lata real" onClick={() => setAberta('vestir')}>
               <Icone nome="camera" />
-              <span>Pôr o logo real</span>
+              <span>Pôr a lata real</span>
             </button>
           )}
           {ativos.length > 1 && <Prateleira latas={ativos} foco={produto.id} />}

@@ -34,11 +34,18 @@ Regras da fusão: exclusão vence sempre; entre duas edições, vence a mais rec
 
 ## Fotos das latas
 
-Os rótulos que vêm no app são desenhos próprios, com marca e sabor escritos na fonte do app. Quem quiser o logo real toca em "Pôr o logo real" e fotografa a lata: o app recorta, desenrola o cilindro, comprime e descarta os metadados da câmera, tudo no aparelho.
+Os rótulos que vêm no app são desenhos próprios, com marca e sabor escritos na fonte do app. Quem quiser a lata de verdade toca em "Pôr a lata real" e fotografa a sua, tudo no aparelho e sem internet:
 
-- A foto vai só para o repositório privado, e o app confirma que ele é privado antes de cada envio.
+- **Lata inteira, 4 fotos:** `src/cena/volta.ts` descobre a distância da câmera e o giro entre as fotos comparando o que duas vizinhas mostram em comum, corrige o encaixe da moldura, separa a sombra da tinta e monta o rótulo da volta toda.
+- **Só a frente, 1 foto:** desenrola meia volta e repete atrás.
+
+- A foto fica no aparelho. Se o GitHub estiver conectado, vai também para o repositório privado, e o app confirma que ele é privado antes de cada envio.
 - **Nunca adicione fotos ou imagens de embalagens a este repositório.** Ele é público e a arte pertence às marcas. Os testes usam uma lata fictícia (`scripts/lata-ficticia.mjs`).
 - Trocar uma foto cria outro arquivo. A antiga continua no repositório privado até você apagá-la lá.
+
+## Usar sem conta
+
+O GitHub é opcional. Sem ele, tudo fica no IndexedDB do aparelho, então faça cópias em Ajustes → Fazer cópia: um arquivo com registros, sabores e fotos, sem o token. "Restaurar cópia" confere o arquivo inteiro antes de gravar e usa a mesma fusão da sincronização: repetir não duplica, e o que foi excluído continua excluído.
 
 ## Bolão dos amigos
 

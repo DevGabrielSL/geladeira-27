@@ -1,3 +1,4 @@
+import { base64ParaBytes, bytesParaBase64 } from '../nucleo/base64'
 import { canonico } from '../nucleo/fusao'
 
 const API = 'https://api.github.com'
@@ -36,17 +37,7 @@ export interface ArquivoRemoto {
 
 export const paraBase64 = (texto: string) => bytesParaBase64(new TextEncoder().encode(texto))
 
-export function bytesParaBase64(bytes: Uint8Array): string {
-  let s = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(s)
-}
-
 export const deBase64 = (b64: string) => new TextDecoder('utf-8', { fatal: true }).decode(base64ParaBytes(b64))
-
-export function base64ParaBytes(b64: string): Uint8Array<ArrayBuffer> {
-  return Uint8Array.from(atob(b64.replace(/\s/g, '')), (c) => c.charCodeAt(0))
-}
 
 export class GitHub {
   private readonly acesso: Acesso

@@ -57,6 +57,25 @@ export function Gaveta({ titulo, aoFechar, children }: { titulo: string; aoFecha
   )
 }
 
+/** Dois botões porque o seletor de fotos do Android nem sempre oferece a câmera. */
+export function EscolherFoto({ texto, camera = false, principal = false, aoEscolher }: { texto: string; camera?: boolean; principal?: boolean; aoEscolher: (f: File) => void }) {
+  return (
+    <label className={`${principal ? 'botao-principal' : 'botao'} arquivo`}>
+      <input
+        type="file"
+        accept="image/*"
+        {...(camera ? { capture: 'environment' as const } : {})}
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = '' // permite escolher a mesma imagem de novo
+          if (f) aoEscolher(f)
+        }}
+      />
+      {texto}
+    </label>
+  )
+}
+
 const VAZIA = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='61' height='144'/%3E"
 const fila = new Set<() => void>()
 

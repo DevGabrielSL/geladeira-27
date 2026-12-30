@@ -114,9 +114,9 @@ export async function alterar<L extends Loja>(
  * Traz a versão remota para o aparelho sem perder o que foi gravado
  * enquanto a rede respondia. Devolve o conjunto completo após a fusão.
  */
-export async function incorporar<L extends Loja>(loja: L, remotos: readonly ItemDe<L>[]): Promise<{ itens: ItemDe<L>[]; mudou: boolean }> {
+export async function incorporar<L extends Loja>(loja: L, remotos: readonly ItemDe<L>[], porEnviar = false): Promise<{ itens: ItemDe<L>[]; mudou: boolean }> {
   const db = await abrir()
-  const tx = db.transaction(loja, 'readwrite', { durability: 'strict' })
+  const tx = db.transaction<(Loja | 'pendentes')[], 'readwrite'>([loja, 'pendentes'], 'readwrite', { durability: 'strict' })
   const alvo = tx.objectStore(loja)
   const mapa = new Map<string, Sincronizavel>(((await alvo.getAll()) as Sincronizavel[]).map((x) => [x.id, x]))
   let mudou = false
@@ -125,6 +125,8 @@ export async function incorporar<L extends Loja>(loja: L, remotos: readonly Item
     const v = local ? vencedor(local, r) : r
     if (!local || (v !== local && canonico(v) !== canonico(local))) {
       void alvo.put(v as never)
+      // O que veio de uma cópia em arquivo ainda precisa chegar ao GitHub, se houver.
+      if (porEnviar) void tx.objectStore('pendentes').put({ chave: chaveDe(loja, r.id), loja, id: r.id, versao: v.atualizadoEm })
       mapa.set(r.id, v)
       mudou = true
     }
@@ -163,6 +165,10 @@ export async function gravarFoto(f: Foto): Promise<void> {
 
 export async function lerFoto(id: string): Promise<Foto | undefined> {
   return (await abrir()).get('fotos', id)
+}
+
+export async function todasAsFotos(): Promise<Foto[]> {
+  return (await abrir()).getAll('fotos')
 }
 
 export async function idsDasFotos(): Promise<string[]> {

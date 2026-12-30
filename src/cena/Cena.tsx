@@ -6,7 +6,7 @@ import { useLoja } from '../estado/loja'
 import { paletaDe } from '../nucleo/catalogo'
 import type { Produto } from '../nucleo/tipos'
 import { menosMovimento, relatarQuadros, type Qualidade } from '../ui/preferencias'
-import { visualDe } from './fotos'
+import { fotoDe, visualDe } from './fotos'
 import { gesto, ouvirGesto } from './gesto'
 import { desenharRotulo, PERFIL } from './rotulo'
 
@@ -224,6 +224,8 @@ function Lata({ produto, qualidade, noite, aoPronto }: { produto: Produto; quali
   useEffect(() => () => Object.values(geo).forEach((g) => g.dispose()), [geo])
 
   const visual = visualDe(produto)
+  // Arte fotografada: a tinta fica fiel, sem o brilho furta-cor dos rótulos desenhados.
+  const real = Boolean(fotoDe(produto))
   const rotulo = useMemo(() => {
     const t = new THREE.CanvasTexture(desenharRotulo(produto, baixa ? 1024 : 2048))
     t.colorSpace = THREE.SRGBColorSpace
@@ -358,17 +360,17 @@ function Lata({ produto, qualidade, noite, aoPronto }: { produto: Produto; quali
       <group ref={giratorio}>
         <mesh geometry={geo.corpo} rotation-y={Math.PI}>
           {baixa ? (
-            <meshStandardMaterial map={rotulo} metalness={0.45} roughness={0.3} />
+            <meshStandardMaterial map={rotulo} metalness={real ? 0.1 : 0.45} roughness={0.3} />
           ) : (
             <meshPhysicalMaterial
               map={rotulo}
-              metalness={0.28}
+              metalness={real ? 0.06 : 0.28}
               roughness={0.36}
               clearcoat={0.85}
               clearcoatRoughness={0.06}
               clearcoatNormalMap={normais}
               clearcoatNormalScale={new THREE.Vector2(0.75, 0.75)}
-              iridescence={produto.colecao === 'abissal' ? 0.55 : 0}
+              iridescence={produto.colecao === 'abissal' && !real ? 0.55 : 0}
               iridescenceIOR={1.6}
               iridescenceThicknessRange={[180, 420]}
             />

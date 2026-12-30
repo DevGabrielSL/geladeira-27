@@ -2,9 +2,11 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { criarProduto, editarProduto, focar, useLoja, type DadosProduto } from '../estado/loja'
 import { cafeinaPara, favoritos, PALETAS, paletaDe } from '../nucleo/catalogo'
 import type { Colecao, Foto, Produto } from '../nucleo/tipos'
-import { Gaveta, Icone, lerNumero, Miniatura, Opcoes } from './pecas'
+import { desenrolar, paraFoto } from '../cena/recorte'
+import { EscolherFoto, Gaveta, Icone, lerNumero, Miniatura, Opcoes } from './pecas'
 import { Recorte } from './Recorte'
-import { EscolherFoto } from './Vestir'
+import { LARGURA_FRENTE } from './Vestir'
+import { Volta } from './Volta'
 import { Vitrine } from './Vitrine'
 
 function Ficha({ produto, aoFechar }: { produto: Produto | null; aoFechar: () => void }) {
@@ -20,6 +22,7 @@ function Ficha({ produto, aoFechar }: { produto: Produto | null; aoFechar: () =>
   const [foto, setFoto] = useState<string | null>(produto?.foto ?? null)
   const [nova, setNova] = useState<Foto | null>(null)
   const [arquivo, setArquivo] = useState<File | null>(null)
+  const [inteira, setInteira] = useState(false)
 
   const mudarMarca = (m: string) => {
     setMarca(m)
@@ -70,6 +73,9 @@ function Ficha({ produto, aoFechar }: { produto: Produto | null; aoFechar: () =>
         </div>
         <fieldset className="campo">
           <legend>Rótulo com a arte real</legend>
+          <button type="button" className="botao" onClick={() => setInteira(true)}>
+            Lata inteira, com 4 fotos
+          </button>
           <div className="botoes">
             <EscolherFoto texto="Fotografar a lata" camera aoEscolher={setArquivo} />
             <EscolherFoto texto="Escolher imagem" aoEscolher={setArquivo} />
@@ -86,7 +92,7 @@ function Ficha({ produto, aoFechar }: { produto: Produto | null; aoFechar: () =>
               </button>
             )}
           </div>
-          <p className="ajuda">{foto ? 'A lata usa a sua foto. O desenho abaixo só aparece se ela faltar.' : 'Fotografe a lata de frente, em boa luz. A foto fica só no aparelho e no seu repositório privado.'}</p>
+          <p className="ajuda">{foto ? 'A lata usa a sua foto. O desenho abaixo só aparece se ela faltar.' : 'Com quatro fotos, a lata fica igual em toda a volta. Com uma, só a frente. Elas ficam neste aparelho.'}</p>
         </fieldset>
         <Opcoes rotulo="Coleção do rótulo" valor={colecao} opcoes={[{ valor: 'abissal', texto: 'Abissal' }, { valor: 'frequencia', texto: 'Frequência' }]} aoMudar={mudarColecao} />
         <fieldset className="campo">
@@ -130,10 +136,23 @@ function Ficha({ produto, aoFechar }: { produto: Produto | null; aoFechar: () =>
           arquivo={arquivo}
           amostra={amostra}
           aoFechar={() => setArquivo(null)}
-          aoUsar={(f) => {
+          aoUsar={async (img, aj) => {
+            const f = await paraFoto(desenrolar(img, aj, LARGURA_FRENTE))
             setNova(f)
             setFoto(f.id)
             setArquivo(null)
+          }}
+        />
+      )}
+      {inteira && (
+        <Volta
+          amostra={amostra}
+          nome={`${marca.trim()} ${nome.trim()}`.trim() || 'energético'}
+          aoFechar={() => setInteira(false)}
+          aoUsar={(f) => {
+            setNova(f)
+            setFoto(f.id)
+            setInteira(false)
           }}
         />
       )}

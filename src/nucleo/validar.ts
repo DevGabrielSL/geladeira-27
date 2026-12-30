@@ -1,7 +1,7 @@
 import type { Produto, Registro } from './tipos'
 
 /** O id vira caminho de arquivo, então só um UUID passa. */
-const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+export const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const objeto = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const texto = (v: unknown): v is string => typeof v === 'string'
 const data = (v: unknown): v is string => texto(v) && !Number.isNaN(Date.parse(v))

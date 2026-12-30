@@ -28,7 +28,7 @@ export function Vitrine({ aoFechar }: { aoFechar: () => void }) {
 
   return (
     <Gaveta titulo="Sabores do Brasil" aoFechar={aoFechar}>
-      <p className="ajuda">Toque para pôr na geladeira ou tirar. Os rótulos são desenhos nossos nas cores de cada sabor. Para ver o logo real, use uma foto da sua lata.</p>
+      <p className="ajuda">Toque para pôr na geladeira ou tirar. Os rótulos são desenhos nossos nas cores de cada sabor. Para a lata ficar igual à de verdade, use fotos da sua.</p>
       {SABORES.map((l) => (
         <fieldset key={l.titulo} className="gondola">
           <legend>{l.titulo}</legend>

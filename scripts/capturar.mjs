@@ -70,6 +70,8 @@ const cenas = [
   ['bolao-janeiro', celular, 'dia', bolao('2027-01-05T15:00:00Z', true)],
   ['bolao-junho', celular, 'noite', bolao('2027-06-10T15:00:00Z', true), '2027-06-10T15:00:00Z'],
   ['bolao-fim', notebook, 'dia', bolao('2028-01-02T15:00:00Z', true), '2028-01-02T15:00:00Z'],
+  ['lata-real', celular, 'dia', async (p) => { await p.getByRole('button', { name: 'Pôr a lata real' }).click(); await p.waitForTimeout(500) }],
+  ['lata-inteira', celular, 'dia', async (p) => { await p.getByRole('button', { name: 'Pôr a lata real' }).click(); await p.getByRole('button', { name: 'Lata inteira, com 4 fotos' }).click(); await p.waitForTimeout(500) }],
   ['foto-recorte', celular, 'dia', recorte],
   ['foto-ficha', celular, 'dia', async (p) => { await p.getByRole('button', { name: 'Catálogo' }).click(); await p.getByRole('button', { name: 'Editar Monster Original' }).click(); await p.waitForTimeout(700) }],
   ['foto-vestida', celular, 'dia', vestida],
@@ -89,6 +91,7 @@ const cenas = [
   ['celular-noite', celular, 'noite', async (p) => { await p.getByRole('button', { name: 'Baly Tradicional' }).click(); await varios(27)(p) }],
   ['celular-detalhes', celular, 'dia', async (p) => { await p.getByRole('button', { name: 'Detalhes' }).click(); await p.waitForTimeout(500) }],
   ['celular-ajustes', celular, 'dia', async (p) => { await p.getByRole('button', { name: 'Ajustes' }).click(); await p.waitForTimeout(500) }],
+  ['lata-copia', celular, 'dia', async (p) => { await p.getByRole('button', { name: 'Ajustes' }).click(); await p.getByRole('button', { name: 'Fazer cópia' }).scrollIntoViewIfNeeded(); await p.waitForTimeout(400) }],
   ['notebook-dia', notebook, 'dia', varios(3)],
   ['notebook-noite', notebook, 'noite', async (p) => { await p.getByRole('button', { name: 'Baly Tradicional' }).click(); await varios(148)(p) }],
 ].filter(([n]) => n.includes(filtro))

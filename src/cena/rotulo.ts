@@ -307,8 +307,15 @@ function nomear(c: Ctx, l: number, a: number, p: Desenhavel, cores: readonly str
   partes.forEach((t, i) => t && linha(t, 650, a * 0.066, y + s * 0.5 + passo * (0.75 + i * 1.05), abissal && !agua ? cores[2]! : tinta))
 }
 
+/** Um rótulo de volta inteira é deitado; o de uma foto só, em pé. */
+const voltaInteira = (foto: Imagem) => foto.width > foto.height
+
 /** A foto cobre a frente e se repete no verso, com a emenda esfumada nos lados. */
 function fotografado(c: Ctx, l: number, a: number, foto: Imagem): void {
+  if (voltaInteira(foto)) {
+    c.imageSmoothingQuality = 'high'
+    return c.drawImage(foto, 0, 0, l, a)
+  }
   const sobra = l * 0.012
   const meia = l / 2 + sobra * 2
   for (const x of [l * 0.75 - sobra, -l * 0.25 - sobra]) c.drawImage(foto, x, 0, meia, a)
@@ -355,7 +362,7 @@ export const PERFIL = {
 }
 
 /** Lata em 2D: usada antes do 3D, nas miniaturas e quando não há WebGL. */
-export function desenharLata(p: Desenhavel, alturaPx: number, foto?: Imagem): HTMLCanvasElement {
+export function desenharLata(p: Desenhavel, alturaPx: number, foto?: Imagem, giro = 0): HTMLCanvasElement {
   const e = alturaPx / 166
   const tela = document.createElement('canvas')
   tela.width = Math.ceil(70 * e)
@@ -395,7 +402,8 @@ export function desenharLata(p: Desenhavel, alturaPx: number, foto?: Imagem): HT
   const alt = y(11) - topo
   for (let x = -Math.ceil(r); x < r; x++) {
     const s = Math.max(-1, Math.min(1, x / r))
-    const u = 0.5 + Math.asin(s) / (2 * Math.PI)
+    const volta = 0.5 + giro + Math.asin(s) / (2 * Math.PI)
+    const u = volta - Math.floor(volta)
     const queda = Math.sqrt(1 - s * s) * r * inclina
     c.drawImage(rotulo, Math.min(rotulo.width - 1, u * rotulo.width), 0, 1, rotulo.height, cx + x, topo + queda, 1.6, alt)
   }

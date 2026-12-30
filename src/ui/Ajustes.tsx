@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
-import { todos } from '../armazem/banco'
-import { apagarToken, conectar, motor, renomearAparelho, testarConexao, useLoja, usarTeste } from '../estado/loja'
+import { useEffect, useState, type FormEvent } from 'react'
+import { gravarMeta, lerMeta, todos } from '../armazem/banco'
+import { gerarCopia } from '../armazem/copia'
+import { apagarToken, conectar, motor, renomearAparelho, restaurarCopia, testarConexao, useLoja, usarTeste } from '../estado/loja'
 import { ANO_INICIAL, anoDe, diaDe, textoHora } from '../nucleo/tempo'
 import type { Registro } from '../nucleo/tipos'
 import { ErroSync, REPO_PADRAO } from '../sync/github'
@@ -119,6 +120,29 @@ export function Ajustes({ aoFechar }: { aoFechar: () => void }) {
   const [aviso, setAviso] = useState('')
   const [nome, setNome] = useState(dispositivo)
   const antesDoAno = anoDe() < ANO_INICIAL
+  const [copiaEm, setCopiaEm] = useState<string | null>(null)
+  const [avisoCopia, setAvisoCopia] = useState('')
+  useEffect(() => void lerMeta<string>('copiaEm').then((v) => v && setCopiaEm(v), () => undefined), [])
+
+  const copiar = async () => {
+    try {
+      const texto = await gerarCopia()
+      baixar(`geladeira-27-copia-${diaDe()}.json`, 'application/json', texto)
+      await gravarMeta('copiaEm', diaDe())
+      setCopiaEm(diaDe())
+      setAvisoCopia('Cópia enviada para os downloads. Guarde também fora do celular.')
+    } catch {
+      setAvisoCopia('Não deu para gerar a cópia. Libere espaço no aparelho e tente de novo.')
+    }
+  }
+  const restaurar = async (f: File) => {
+    try {
+      const r = await restaurarCopia(await f.text())
+      setAvisoCopia(`Cópia restaurada: ${r.registros} ${r.registros === 1 ? 'registro novo' : 'registros novos'} e ${r.fotos} ${r.fotos === 1 ? 'lata' : 'latas'}. Nada foi duplicado.`)
+    } catch (e) {
+      setAvisoCopia(mensagem(e))
+    }
+  }
 
   const testar = async () => {
     setAviso('Testando…')
@@ -131,10 +155,8 @@ export function Ajustes({ aoFechar }: { aoFechar: () => void }) {
     }
   }
 
-  const exportar = async (formato: 'json' | 'csv') => {
+  const exportarCsv = async () => {
     const [registros, registrosTeste, produtos] = await Promise.all([todos('registros'), todos('registros_teste'), todos('produtos')])
-    const base = `geladeira-27-${diaDe()}`
-    if (formato === 'json') return baixar(`${base}.json`, 'application/json', JSON.stringify({ versao: 1, exportadoEm: new Date().toISOString(), registros, registrosTeste, produtos }, null, 2))
     const mapa = new Map(produtos.map((p) => [p.id, p]))
     const linha = (tipo: string) => (r: Registro) => {
       const p = mapa.get(r.produtoId)
@@ -142,7 +164,7 @@ export function Ajustes({ aoFechar }: { aoFechar: () => void }) {
     }
     const vivos = (l: Registro[]) => l.filter((r) => !r.excluidoEm)
     const csv = ['conjunto;consumidoEm;marca;sabor;recipiente;ml;cafeinaMg;preco;nota;dispositivo;id', ...vivos(registros).map(linha('real')), ...vivos(registrosTeste).map(linha('teste'))]
-    baixar(`${base}.csv`, 'text/csv;charset=utf-8', `\uFEFF${csv.join('\r\n')}`)
+    baixar(`geladeira-27-${diaDe()}.csv`, 'text/csv;charset=utf-8', `\uFEFF${csv.join('\r\n')}`)
   }
 
   return (
@@ -211,14 +233,33 @@ export function Ajustes({ aoFechar }: { aoFechar: () => void }) {
 
       <section className="bloco">
         <h3>Dados</h3>
+        <p>
+          A cópia guarda registros, sabores e as fotos das latas em um arquivo só. {copiaEm ? `Última cópia: ${copiaEm.split('-').reverse().join('/')}.` : 'Você ainda não fez nenhuma.'}
+          {!conexao && ' Sem o GitHub, ela é a única forma de recuperar tudo se o celular quebrar ou sumir.'}
+        </p>
         <div className="botoes">
-          <button type="button" className="botao" onClick={() => void exportar('json')}>
-            Exportar JSON
+          <button type="button" className="botao" onClick={() => void copiar()}>
+            Fazer cópia
           </button>
-          <button type="button" className="botao" onClick={() => void exportar('csv')}>
+          <label className="botao arquivo">
+            <input
+              type="file"
+              accept=".json,application/json"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f) void restaurar(f)
+              }}
+            />
+            Restaurar cópia
+          </label>
+          <button type="button" className="botao" onClick={() => void exportarCsv()}>
             Exportar CSV
           </button>
         </div>
+        <p className="ajuda" role="status">
+          {avisoCopia}
+        </p>
         {antesDoAno ? (
           <p className="ajuda">O modo de teste fica ligado até 31/12/2026. À meia-noite de São Paulo, 2027 começa do zero e os testes ficam separados.</p>
         ) : (

@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react'
-import { guardarFoto } from '../cena/fotos'
-import { abrirImagem, comprimir, CORPO, desenrolar, encaixar, type Ajuste } from '../cena/recorte'
+import { abrirImagem, CORPO, desenrolar, encaixar, RAZAO, type Ajuste } from '../cena/recorte'
 import { desenharLata } from '../cena/rotulo'
-import type { Foto, Produto } from '../nucleo/tipos'
+import { K_INICIAL, projetar } from '../cena/volta'
+import type { Produto } from '../nucleo/tipos'
 import { Gaveta } from './pecas'
 
 type Amostra = Pick<Produto, 'id' | 'colecao' | 'paleta'>
-const LARGURA_FINAL = 896
 const preso = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
 /** Moldura do corpo da lata dentro da área de ajuste. */
@@ -15,7 +14,13 @@ function moldura(l: number, a: number) {
   return { alt, larg: (alt * CORPO.largura) / CORPO.altura }
 }
 
-function pintar(tela: HTMLCanvasElement, img: HTMLCanvasElement, aj: Ajuste): void {
+export interface Sugestao {
+  largura: number
+  altura: number
+  ajuste: Ajuste
+}
+
+function pintar(tela: HTMLCanvasElement, img: HTMLCanvasElement, aj: Ajuste, perspectiva: boolean): void {
   const d = Math.min(2, devicePixelRatio)
   const [l, a] = [tela.clientWidth, tela.clientHeight]
   if (tela.width !== Math.round(l * d) || tela.height !== Math.round(a * d)) {
@@ -35,6 +40,20 @@ function pintar(tela: HTMLCanvasElement, img: HTMLCanvasElement, aj: Ajuste): vo
   c.restore()
 
   const contorno = () => {
+    if (perspectiva) {
+      // De perto, o meio da lata parece mais alto que as laterais: a moldura acompanha.
+      const borda = Math.acos(K_INICIAL)
+      const ponto = (t: number, h: number) => {
+        const [px, py] = projetar({ largura: larg, curva: aj.curva }, K_INICIAL, t * borda, h)
+        c.lineTo(l / 2 + px, a / 2 + py)
+      }
+      const [px, py] = projetar({ largura: larg, curva: aj.curva }, K_INICIAL, -borda, -RAZAO)
+      c.moveTo(l / 2 + px, a / 2 + py)
+      for (let i = -24; i <= 24; i++) ponto(i / 24, -RAZAO)
+      for (let i = 24; i >= -24; i--) ponto(i / 24, RAZAO)
+      c.closePath()
+      return
+    }
     const [x, r, dobra] = [l / 2, larg / 2, Math.abs(aj.curva) * (larg / 2)]
     c.moveTo(x - r, a / 2 - alt / 2)
     c.ellipse(x, a / 2 - alt / 2, r, dobra, 0, Math.PI, 0, aj.curva > 0)
@@ -57,7 +76,21 @@ function pintar(tela: HTMLCanvasElement, img: HTMLCanvasElement, aj: Ajuste): vo
   c.stroke()
 }
 
-export function Recorte({ arquivo, amostra, aoUsar, aoFechar }: { arquivo: Blob; amostra: Amostra; aoUsar: (f: Foto) => void; aoFechar: () => void }) {
+interface Props {
+  arquivo: Blob
+  amostra: Amostra
+  titulo?: string
+  acao?: string
+  /** A foto faz parte da volta inteira e será corrigida depois. */
+  perspectiva?: boolean
+  /** Encaixe da foto anterior: com o celular parado, serve para a próxima. */
+  sugestao?: Sugestao | null
+  aoUsar: (img: HTMLCanvasElement, aj: Ajuste) => Promise<void>
+  aoFechar: () => void
+}
+
+export function Recorte({ arquivo, amostra, titulo = 'Vestir a lata', acao = 'Usar esta foto', perspectiva = false, sugestao = null, aoUsar, aoFechar }: Props) {
+  const dica = useRef(sugestao).current
   const area = useRef<HTMLCanvasElement>(null)
   const previa = useRef<HTMLCanvasElement>(null)
   const dedos = useRef(new Map<number, { x: number; y: number }>())
@@ -72,7 +105,7 @@ export function Recorte({ arquivo, amostra, aoUsar, aoFechar }: { arquivo: Blob;
     abrirImagem(arquivo).then(
       (i) => {
         if (!vivo) return
-        const inicial = encaixar(i)
+        const inicial = encaixar(i, dica?.largura === i.width && dica.altura === i.height ? dica.ajuste : undefined)
         setImg(i)
         setBase(inicial.largura)
         setAj(inicial)
@@ -82,16 +115,16 @@ export function Recorte({ arquivo, amostra, aoUsar, aoFechar }: { arquivo: Blob;
     return () => {
       vivo = false
     }
-  }, [arquivo])
+  }, [arquivo, dica])
 
   // A área muda de tamanho com a tela: sem repintar, a foto sumiria.
   useEffect(() => {
     const el = area.current
     if (!el || !img || !aj) return
-    const o = new ResizeObserver(() => pintar(el, img, aj))
+    const o = new ResizeObserver(() => pintar(el, img, aj, perspectiva))
     o.observe(el)
     return () => o.disconnect()
-  }, [img, aj])
+  }, [img, aj, perspectiva])
 
   useEffect(() => {
     if (!img || !aj) return
@@ -155,10 +188,7 @@ export function Recorte({ arquivo, amostra, aoUsar, aoFechar }: { arquivo: Blob;
     if (!img || !aj || salvando) return
     setSalvando(true)
     try {
-      const tela = desenrolar(img, aj, LARGURA_FINAL)
-      const foto: Foto = { id: crypto.randomUUID(), bytes: await comprimir(tela), enviada: 0 }
-      guardarFoto(foto.id, tela)
-      aoUsar(foto)
+      await aoUsar(img, aj)
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível preparar a foto.')
       setSalvando(false)
@@ -166,7 +196,7 @@ export function Recorte({ arquivo, amostra, aoUsar, aoFechar }: { arquivo: Blob;
   }
 
   return (
-    <Gaveta titulo="Vestir a lata" aoFechar={aoFechar}>
+    <Gaveta titulo={titulo} aoFechar={aoFechar}>
       {erro && (
         <p className="erro" role="alert">
           {erro}
@@ -207,9 +237,9 @@ export function Recorte({ arquivo, amostra, aoUsar, aoFechar }: { arquivo: Blob;
               </label>
             </div>
           </div>
-          <p className="ajuda">A foto vai só para o seu repositório privado, sem os dados de local da câmera.</p>
+          <p className="ajuda">A foto fica neste aparelho, sem os dados de local da câmera.</p>
           <button type="button" className="botao-principal" disabled={!aj || salvando} onClick={() => void usar()}>
-            Usar esta foto
+            {acao}
           </button>
         </>
       )}

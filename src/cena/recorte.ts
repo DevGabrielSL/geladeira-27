@@ -1,3 +1,6 @@
+import type { Foto } from '../nucleo/tipos'
+import { guardarFoto } from './fotos'
+
 /**
  * Transforma a foto de frente de uma lata no rótulo aberto que veste o modelo.
  * A foto mostra meio cilindro visto de lado; aqui ele é desenrolado.
@@ -5,7 +8,7 @@
 
 /** Corpo impresso da lata de 473 ml, em milímetros. */
 export const CORPO = { largura: 66, altura: 127.5 }
-const RAZAO = CORPO.altura / CORPO.largura
+export const RAZAO = CORPO.altura / CORPO.largura
 
 export interface Ajuste {
   /** Centro do corpo da lata, em pixels da foto. */
@@ -19,7 +22,7 @@ export interface Ajuste {
   curva: number
 }
 
-const LADO_MAXIMO = 2400
+const LADO_MAXIMO = 3200
 
 function tela(l: number, a: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const t = document.createElement('canvas')
@@ -47,8 +50,8 @@ export async function abrirImagem(arquivo: Blob): Promise<HTMLCanvasElement> {
 }
 
 /** Se o fundo for liso ou transparente, acha a lata sozinho. */
-export function encaixar(img: HTMLCanvasElement): Ajuste {
-  const padrao: Ajuste = {
+export function encaixar(img: HTMLCanvasElement, sugestao?: Ajuste): Ajuste {
+  const padrao: Ajuste = sugestao ?? {
     x: img.width / 2,
     y: img.height / 2,
     largura: Math.min(img.width * 0.86, (img.height * 0.72) / RAZAO),
@@ -121,14 +124,35 @@ export function desenrolar(img: HTMLCanvasElement, aj: Ajuste, l: number): HTMLC
   return saida
 }
 
-const LIMITE = 600_000
+/** Só a lata e uma margem: guarda os detalhes sem encher a memória do celular. */
+export function isolarLata(img: HTMLCanvasElement, aj: Ajuste): { tela: HTMLCanvasElement; ajuste: Ajuste } {
+  const meiaAltura = aj.largura * (RAZAO * 0.65 + 0.15)
+  const meiaLargura = aj.largura * 0.62 + Math.abs(Math.sin(aj.giro)) * meiaAltura
+  const x0 = Math.max(0, Math.floor(aj.x - meiaLargura))
+  const y0 = Math.max(0, Math.floor(aj.y - meiaAltura))
+  const l = Math.min(img.width, Math.ceil(aj.x + meiaLargura)) - x0
+  const a = Math.min(img.height, Math.ceil(aj.y + meiaAltura)) - y0
+  const e = Math.min(1, 960 / aj.largura)
+  const [t, c] = tela(l * e, a * e)
+  c.imageSmoothingQuality = 'high'
+  c.drawImage(img, x0, y0, l, a, 0, 0, t.width, t.height)
+  return { tela: t, ajuste: { ...aj, x: (aj.x - x0) * e, y: (aj.y - y0) * e, largura: aj.largura * e } }
+}
+
+export async function paraJpeg(t: HTMLCanvasElement, qualidade: number): Promise<ArrayBuffer> {
+  const b = await new Promise<Blob | null>((r) => t.toBlob(r, 'image/jpeg', qualidade))
+  if (!b) throw new Error('Não foi possível preparar a foto.')
+  return b.arrayBuffer()
+}
 
 /** JPEG com folga para a Contents API devolver o arquivo inteiro. */
-export async function comprimir(t: HTMLCanvasElement): Promise<ArrayBuffer> {
-  for (const q of [0.88, 0.78, 0.66, 0.5]) {
-    const b = await new Promise<Blob | null>((r) => t.toBlob(r, 'image/jpeg', q))
-    if (!b) break
-    if (b.size <= LIMITE || q === 0.5) return b.arrayBuffer()
+export async function paraFoto(t: HTMLCanvasElement, limite = 600_000): Promise<Foto> {
+  let bytes = await paraJpeg(t, 0.92)
+  for (const q of [0.86, 0.78, 0.66, 0.5]) {
+    if (bytes.byteLength <= limite) break
+    bytes = await paraJpeg(t, q)
   }
-  throw new Error('Não foi possível preparar a foto.')
+  const foto: Foto = { id: crypto.randomUUID(), bytes, enviada: 0 }
+  guardarFoto(foto.id, t)
+  return foto
 }

@@ -275,7 +275,7 @@ test('foto offline veste a lata, sobrevive a reabrir e chega a outro aparelho', 
 
 test('botão da tela inicial veste a lata em foco e some', async ({ page }) => {
   await page.goto('./')
-  const botao = page.getByRole('button', { name: 'Pôr o logo real' })
+  const botao = page.getByRole('button', { name: 'Pôr a lata real' })
   await botao.click()
   const buffer = Buffer.from(await page.evaluate(desenharFicticia), 'base64')
   await page.getByLabel('Fotografar a lata').setInputFiles({ name: 'lata.png', mimeType: 'image/png', buffer })

@@ -1,61 +1,62 @@
 import { useMemo, useState } from 'react'
+import { desenrolar, paraFoto } from '../cena/recorte'
 import { editarProduto } from '../estado/loja'
 import type { Foto, Produto } from '../nucleo/tipos'
-import { Gaveta } from './pecas'
+import { EscolherFoto, Gaveta } from './pecas'
 import { Recorte } from './Recorte'
+import { Volta } from './Volta'
 
-/** Dois botões porque o seletor de fotos do Android nem sempre oferece a câmera. */
-export function EscolherFoto({ texto, camera = false, principal = false, aoEscolher }: { texto: string; camera?: boolean; principal?: boolean; aoEscolher: (f: File) => void }) {
-  return (
-    <label className={`${principal ? 'botao-principal' : 'botao'} arquivo`}>
-      <input
-        type="file"
-        accept="image/*"
-        {...(camera ? { capture: 'environment' as const } : {})}
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          e.target.value = '' // permite escolher a mesma imagem de novo
-          if (f) aoEscolher(f)
-        }}
-      />
-      {texto}
-    </label>
-  )
-}
+/** Largura do rótulo de meia volta, feito com uma foto só. */
+export const LARGURA_FRENTE = 896
 
 /** Caminho curto da tela inicial: fotografar, ajustar e pronto. */
 export function Vestir({ produto, aoFechar }: { produto: Produto; aoFechar: () => void }) {
   const [arquivo, setArquivo] = useState<File | null>(null)
+  const [inteira, setInteira] = useState(false)
   const [erro, setErro] = useState('')
   const { id, colecao, paleta } = produto
   const amostra = useMemo(() => ({ id, colecao, paleta }), [id, colecao, paleta])
 
   const usar = async (f: Foto) => {
-    try {
-      await editarProduto(id, { foto: f.id }, f)
-      aoFechar()
-    } catch {
-      setArquivo(null)
-      setErro('Não foi possível gravar a foto neste aparelho.')
-    }
+    await editarProduto(id, { foto: f.id }, f)
+    aoFechar()
   }
 
   return (
-    <Gaveta titulo="Logo real na lata" aoFechar={aoFechar}>
+    <Gaveta titulo="Lata real" aoFechar={aoFechar}>
       <div className="formulario">
         <p>
-          Fotografe sua lata de {produto.marca} {produto.nome} bem de frente, com luz uniforme e sem flash. A foto cobre a lata 3D, com logo e tudo.
+          Sua lata de {produto.marca} {produto.nome} no app, com o logo e a arte de verdade.
         </p>
+        <button type="button" className="botao-principal" onClick={() => setInteira(true)}>
+          Lata inteira, com 4 fotos
+        </button>
+        <p className="ajuda">É a mais fiel: gira e mostra cada lado como na lata de verdade.</p>
         {erro && (
           <p className="erro" role="alert">
             {erro}
           </p>
         )}
-        <EscolherFoto texto="Fotografar a lata" camera principal aoEscolher={setArquivo} />
+        <h3>Só a frente, com 1 foto</h3>
+        <EscolherFoto texto="Fotografar a lata" camera aoEscolher={setArquivo} />
         <EscolherFoto texto="Escolher imagem" aoEscolher={setArquivo} />
-        <p className="ajuda">A foto fica neste aparelho e, se você conectou o GitHub, no seu repositório privado. Ela não vai para o bolão.</p>
+        <p className="ajuda">Mais rápido. A frente se repete atrás. A foto não vai para o site nem para o bolão.</p>
       </div>
-      {arquivo && <Recorte arquivo={arquivo} amostra={amostra} aoFechar={() => setArquivo(null)} aoUsar={(f) => void usar(f)} />}
+      {inteira && <Volta amostra={amostra} nome={`${produto.marca} ${produto.nome}`} aoFechar={() => setInteira(false)} aoUsar={usar} />}
+      {arquivo && (
+        <Recorte
+          arquivo={arquivo}
+          amostra={amostra}
+          aoFechar={() => setArquivo(null)}
+          aoUsar={async (img, aj) => {
+            const foto = await paraFoto(desenrolar(img, aj, LARGURA_FRENTE))
+            await usar(foto).catch(() => {
+              setArquivo(null)
+              setErro('Não foi possível gravar a foto neste aparelho.')
+            })
+          }}
+        />
+      )}
     </Gaveta>
   )
 }

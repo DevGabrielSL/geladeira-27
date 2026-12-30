@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { alterar, apagarFotoLocal, apagarMeta, gravar, gravarFoto, gravarMeta, lerFoto, lerMeta, todos, type Loja } from '../armazem/banco'
+import { aplicarCopia, lerCopia } from '../armazem/copia'
 import { decodificar, guardarFoto, temFoto } from '../cena/fotos'
 import { cafeinaPara, favoritos } from '../nucleo/catalogo'
 import { proximaVersao } from '../nucleo/fusao'
@@ -351,6 +352,7 @@ export async function editarProduto(id: string, d: Partial<DadosProduto & Pick<P
   const p = await alterar('produtos', id, (a) => ({ ...a, ...d, atualizadoEm: proximaVersao(a.atualizadoEm) }))
   if (p) mudar((s) => ({ produtos: s.produtos.map((x) => (x.id === id ? p : x)) }))
   if (p && antiga && p.foto !== antiga) await apagarFotoLocal(antiga)
+  if (nova) void navigator.storage?.persist?.().catch(() => false)
   void prepararFotos()
   depoisDeGravar('produtos')
 }
@@ -374,6 +376,17 @@ export async function usarTeste(testeManual: boolean): Promise<void> {
   await gravarMeta('testeManual', testeManual)
   mudar({ testeManual })
   await ajustarModo()
+}
+
+export async function restaurarCopia(texto: string): Promise<{ registros: number; fotos: number }> {
+  const r = await aplicarCopia(lerCopia(texto))
+  for (const loja of ['produtos', lojaDo(ler().modo)] as const) {
+    await recarregar(loja)
+    avisar(loja)
+  }
+  void navigator.storage?.persist?.().catch(() => false)
+  void motor.sincronizar()
+  return r
 }
 
 async function recarregarConexao(): Promise<void> {
