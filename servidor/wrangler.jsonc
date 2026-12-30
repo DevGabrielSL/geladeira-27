@@ -8,6 +8,6 @@
   "observability": { "enabled": false },
   "vars": { "ORIGENS": "https://devgabrielsl.github.io" },
   // O código do convite é o segredo CONVITE, criado com "wrangler secret put". Nunca aqui.
-  "d1_databases": [{ "binding": "DB", "database_name": "geladeira-27-bolao", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "geladeira-27-bolao", "database_id": "3bd7b4a9-94e9-4695-80e4-55fa074b3ade", "migrations_dir": "migrations" }],
   "ratelimits": [{ "name": "LIMITE", "namespace_id": "2701", "simple": { "limit": 40, "period": 60 } }]
 }

@@ -1,4 +1,5 @@
 // Confere o app publicado em um navegador limpo, sem token: abre, registra, fecha e reabre offline.
+// Com CONVITE definido, também entra no bolão real pelo link e sai no fim.
 import { mkdirSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 
@@ -58,5 +59,38 @@ await p.waitForFunction(() => document.querySelector('.contador')?.textContent =
 await c.setOffline(false)
 conferir('sem erros no console', erros.length === 0, erros.join(' | '))
 conferir('sem pedidos a terceiros', fora.size === 0, [...fora].join(' '))
+
+const convite = process.env.CONVITE
+if (convite) {
+  // O relógio em 2027 existe só neste navegador: antes disso, registros são testes e não vão ao placar.
+  const cb = await nav.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, locale: 'pt-BR' })
+  await cb.clock.setFixedTime(new Date('2027-01-05T15:00:00Z'))
+  const b = await cb.newPage()
+  const errosB = []
+  b.on('console', (m) => m.type() === 'error' && errosB.push(m.text()))
+  b.on('pageerror', (e) => errosB.push(e.message))
+  await b.goto(`${URL_APP}#convite=${convite}`)
+  await b.getByLabel('Seu apelido no placar').fill(`teste ${Date.now().toString(36).slice(-6)}`)
+  await b.getByRole('button', { name: 'Entrar no bolão' }).click()
+  await b.getByLabel('Meu palpite para 2027').fill('40')
+  try {
+    conferir('convite limpo do endereço', !b.url().includes('convite'))
+    await b.getByRole('button', { name: 'Guardar palpite' }).click()
+    await b.getByText('Palpite guardado.', { exact: true }).waitFor()
+    conferir('entrou pelo link e guardou o palpite', true)
+    await b.getByRole('button', { name: 'Fechar' }).click()
+    await b.getByRole('button', { name: 'Registrar lata' }).click()
+    const enviou = await b.waitForResponse((x) => x.url().endsWith('/resumo') && x.request().method() === 'PUT', { timeout: 10000 })
+    conferir('registro chegou ao placar', enviou.ok() && (await enviou.json()).participantes.find((x) => x.eu).latas === 1)
+  } finally {
+    await b.reload()
+    await b.getByRole('button', { name: 'Amigos' }).click()
+    await b.getByRole('button', { name: 'Sair do bolão' }).click()
+    await b.getByRole('button', { name: 'Sair mesmo e apagar meus dados do placar' }).click()
+    await b.getByRole('button', { name: 'Entrar no bolão' }).waitFor()
+    conferir('participante de teste apagado', true)
+  }
+  conferir('bolão sem erros no console', errosB.length === 0, errosB.join(' | ').replaceAll(convite, '***'))
+}
 await nav.close()
 process.exit(falhou ? 1 : 0)
