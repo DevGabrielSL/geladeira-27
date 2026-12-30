@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { visualDe } from '../cena/fotos'
+import { fotoDe, visualDe } from '../cena/fotos'
 import { miniatura, miniaturaPronta } from '../cena/rotulo'
 import { useLoja } from '../estado/loja'
 import type { Produto } from '../nucleo/tipos'
@@ -15,6 +15,7 @@ const TRACOS = {
   estrela: 'm12 4 2.400 5 5.600.700-4.100 3.800 1.100 5.500-5-2.800L7 19l1.100-5.500L4 9.700 9.600 9 12 4Z',
   editar: 'M5 19h4L19 9l-4-4L5 15v4Zm8-12 4 4',
   amigos: 'M8.5 11a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400Zm-6 8.400c0-3.200 2.700-5.200 6-5.200s6 2 6 5.200M15.500 4.900a3 3 0 0 1 0 5.900M17.200 14.500c2.500.500 4.300 2.300 4.300 4.900',
+  camera: 'M4 8h3.500l1.800-3h5.400l1.800 3H20v11H4ZM12 16.500a3.300 3.300 0 1 0 0-6.600 3.300 3.300 0 0 0 0 6.600Z',
   seta: 'm9 6 6 6-6 6',
   repetir: 'M5 12a7 7 0 0 1 12-5l2 2m0-5v5h-5M19 12a7 7 0 0 1-12 5l-2-2m0 5v-5h5',
 } as const
@@ -73,7 +74,7 @@ function andar(): void {
   if (fila.size > 0) setTimeout(andar)
 }
 
-export function Miniatura({ produto, alt = '' }: { produto: Pick<Produto, 'id' | 'colecao' | 'paleta' | 'foto'>; alt?: string }) {
+export function Miniatura({ produto, alt = '' }: { produto: Pick<Produto, 'id' | 'colecao' | 'paleta' | 'foto'> & Partial<Pick<Produto, 'marca' | 'nome'>>; alt?: string }) {
   useLoja((s) => s.fotosProntas)
   const [, redesenhar] = useState(0)
   const visual = visualDe(produto)
@@ -85,7 +86,7 @@ export function Miniatura({ produto, alt = '' }: { produto: Pick<Produto, 'id' |
       redesenhar((n) => n + 1)
     })
   }, [visual]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <img src={url ?? VAZIA} alt={alt} />
+  return <img src={url ?? VAZIA} alt={alt} data-foto={Boolean(url && fotoDe(produto))} />
 }
 
 export function Opcoes<T extends string | number>({ rotulo, valor, opcoes, aoMudar, colunas }: { colunas?: 4; rotulo: string; valor: T | null; opcoes: readonly { valor: T; texto: string }[]; aoMudar: (v: T) => void }) {

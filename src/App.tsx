@@ -11,10 +11,11 @@ import { Contador } from './ui/Contador'
 import { Formulario } from './ui/Formulario'
 import { Historico } from './ui/Historico'
 import { Palco } from './ui/Palco'
+import { Vestir } from './ui/Vestir'
 import { Icone, Miniatura } from './ui/pecas'
 import { ehNoite, somDeAbrir, usePreferencias, vibrar } from './ui/preferencias'
 
-type Aberta = 'historico' | 'catalogo' | 'amigos' | 'ajustes' | { recipiente: Recipiente } | null
+type Aberta = 'historico' | 'catalogo' | 'amigos' | 'ajustes' | 'vestir' | { recipiente: Recipiente } | null
 
 function useNoite(): boolean {
   const luz = usePreferencias((s) => s.luz)
@@ -193,6 +194,12 @@ export function App() {
       {produto && pronto ? (
         <>
           <Palco produto={produto} noite={noite} aoPuxar={() => gravar({ produto, recipiente: 'lata' })} />
+          {!produto.foto && (
+            <button type="button" className="vestir" aria-label="Pôr o logo real" onClick={() => setAberta('vestir')}>
+              <Icone nome="camera" />
+              <span>Pôr o logo real</span>
+            </button>
+          )}
           {ativos.length > 1 && <Prateleira latas={ativos} foco={produto.id} />}
           <div className="prateleira" aria-hidden />
           <section className="etiqueta" aria-label="Lata em foco">
@@ -264,6 +271,7 @@ export function App() {
 
       {aberta === 'historico' && <Historico aoFechar={() => setAberta(null)} />}
       {aberta === 'catalogo' && <Catalogo aoFechar={() => setAberta(null)} />}
+      {aberta === 'vestir' && produto && <Vestir key={produto.id} produto={produto} aoFechar={() => setAberta(null)} />}
       {aberta === 'amigos' && <Amigos aoFechar={() => setAberta(null)} />}
       {aberta === 'ajustes' && <Ajustes aoFechar={() => setAberta(null)} />}
       {aberta && typeof aberta === 'object' && produto && <Formulario inicial={{ produtoId: produto.id, recipiente: aberta.recipiente }} aoFechar={() => setAberta(null)} />}

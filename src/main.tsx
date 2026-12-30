@@ -3,6 +3,7 @@ import '@fontsource-variable/instrument-sans/wdth.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { prepararLetras } from './cena/fotos'
 import { iniciarBolao } from './estado/bolao'
 import { iniciar, registrar, useLoja } from './estado/loja'
 import './estilo.css'
@@ -13,6 +14,11 @@ createRoot(document.getElementById('raiz')!).render(
     <App />
   </StrictMode>,
 )
+
+// O nome entra no rótulo assim que a fonte chega. Sem ela, a lata continua valendo.
+prepararLetras()
+  .then(() => useLoja.setState((s) => ({ fotosProntas: s.fotosProntas + 1 })))
+  .catch(() => undefined)
 
 /** Atalhos do ícone: registram o favorito e deixam o desfazer à mão. */
 async function atalho(): Promise<void> {

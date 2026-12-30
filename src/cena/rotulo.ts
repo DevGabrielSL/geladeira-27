@@ -1,13 +1,13 @@
 import { paletaDe } from '../nucleo/catalogo'
 import type { Produto } from '../nucleo/tipos'
-import { fotoDe, visualDe, type Imagem } from './fotos'
+import { fotoDe, temLetras, visualDe, type Imagem } from './fotos'
 
 /**
  * Rótulos originais desenhados em código. A largura dá a volta na lata, então
  * tudo se repete sem emenda; a frente fica no centro da imagem.
  */
 type Ctx = CanvasRenderingContext2D
-type Desenhavel = Pick<Produto, 'id' | 'colecao' | 'paleta' | 'foto'>
+type Desenhavel = Pick<Produto, 'id' | 'colecao' | 'paleta' | 'foto'> & Partial<Pick<Produto, 'marca' | 'nome'>>
 
 function sorteio(semente: string): () => number {
   let h = 2166136261
@@ -22,6 +22,18 @@ function sorteio(semente: string): () => number {
 export function rgba(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16)
   return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`
+}
+
+function luminancia(hex: string): number {
+  const n = parseInt(hex.slice(1), 16)
+  return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
+}
+
+/** Contorno que se destaca de qualquer faixa: a cor mais escura, escurecida se preciso. */
+function sombra(hex: string): string {
+  const n = parseInt(hex.slice(1), 16)
+  const k = Math.min(1, 0.12 / Math.max(0.01, luminancia(hex)))
+  return `rgb(${Math.round((n >> 16) * k)},${Math.round(((n >> 8) & 255) * k)},${Math.round((n & 255) * k)})`
 }
 
 /** Desenha três vezes para o que cruza a borda aparecer do outro lado. */
@@ -147,7 +159,9 @@ function aguaViva(c: Ctx, x: number, y: number, r: number, cores: readonly strin
 function abissal(c: Ctx, l: number, a: number, cores: readonly string[], rnd: () => number, agua?: string): void {
   const [fundo, meio, brilho, detalhe] = cores as [string, string, string, string]
   const g = c.createLinearGradient(0, 0, 0, a)
-  g.addColorStop(0, agua ?? meio)
+  c.fillStyle = fundo
+  c.fillRect(0, 0, l, a)
+  g.addColorStop(0, agua ?? rgba(meio, 0.5))
   g.addColorStop(0.42, agua ?? fundo)
   g.addColorStop(1, agua ?? fundo)
   c.fillStyle = g
@@ -168,7 +182,7 @@ function abissal(c: Ctx, l: number, a: number, cores: readonly string[], rnd: ()
     const x = rnd() * l
     const w = l * (0.012 + rnd() * 0.03)
     const f = c.createLinearGradient(0, 0, 0, a * 0.75)
-    f.addColorStop(0, rgba(brilho, 0.2))
+    f.addColorStop(0, rgba(brilho, agua ? 0.2 : 0.13))
     f.addColorStop(1, rgba(brilho, 0))
     c.fillStyle = f
     emVolta(c, l, () => {
@@ -239,6 +253,60 @@ function frequencia(c: Ctx, l: number, a: number, cores: readonly string[], rnd:
   }
 }
 
+/** Duas linhas quando o sabor é comprido, quebrando perto do meio. */
+function quebrar(t: string): string[] {
+  if (t.length <= 15) return [t]
+  const espacos = [...t].flatMap((x, i) => (x === ' ' ? [i] : []))
+  if (espacos.length === 0) return [t]
+  const i = espacos.reduce((m, e) => (Math.abs(e - t.length / 2) < Math.abs(m - t.length / 2) ? e : m))
+  return [t.slice(0, i), t.slice(i + 1)]
+}
+
+/** Marca e sabor escritos na nossa fonte, na frente e no verso. Nunca o logotipo. */
+function nomear(c: Ctx, l: number, a: number, p: Desenhavel, cores: readonly string[], agua?: string): void {
+  if (!p.marca || !temLetras()) return
+  const marca = p.marca.toLocaleUpperCase('pt-BR')
+  const [escura, , , clara] = [...cores].sort((x, y) => luminancia(x) - luminancia(y)) as [string, string, string, string]
+  const abissal = p.colecao === 'abissal'
+  const fundoClaro = agua !== undefined && luminancia(agua) > 0.6
+  const [tinta, contorno] = fundoClaro ? [escura, clara] : [clara, sombra(escura)]
+  const largura = l * 0.33
+  const y = a * (abissal ? 0.7 : 0.47)
+  if (abissal) {
+    // Os tentáculos somem atrás do nome.
+    const faixa = c.createLinearGradient(0, y - a * 0.17, 0, y + a * 0.24)
+    const cor = agua ?? cores[0]!
+    faixa.addColorStop(0, rgba(cor, 0))
+    faixa.addColorStop(0.36, rgba(cor, 0.82))
+    faixa.addColorStop(0.68, rgba(cor, 0.82))
+    faixa.addColorStop(1, rgba(cor, 0))
+    c.fillStyle = faixa
+    c.fillRect(0, y - a * 0.17, l, a * 0.41)
+  }
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.lineJoin = 'round'
+  const linha = (t: string, peso: number, tamanho: number, altura: number, cor: string) => {
+    c.font = `${peso} ${tamanho}px "Anybody Variable"`
+    const s = tamanho * Math.min(1, largura / c.measureText(t).width)
+    c.font = `${peso} ${s}px "Anybody Variable"`
+    c.lineWidth = s * (abissal ? 0.12 : 0.26)
+    emVolta(c, l, () => {
+      for (const x of [0, l / 2]) {
+        c.strokeStyle = contorno
+        c.strokeText(t, x, altura)
+        c.fillStyle = cor
+        c.fillText(t, x, altura)
+      }
+    })
+    return s
+  }
+  const s = linha(marca, 900, a * 0.17, y, tinta)
+  const partes = quebrar(p.nome ?? '')
+  const passo = a * 0.066
+  partes.forEach((t, i) => t && linha(t, 650, a * 0.066, y + s * 0.5 + passo * (0.75 + i * 1.05), abissal && !agua ? cores[2]! : tinta))
+}
+
 /** A foto cobre a frente e se repete no verso, com a emenda esfumada nos lados. */
 function fotografado(c: Ctx, l: number, a: number, foto: Imagem): void {
   const sobra = l * 0.012
@@ -271,8 +339,11 @@ export function desenharRotulo(p: Desenhavel, largura: number, foto = fotoDe(p))
   const { cores, agua } = paletaDe(p)
   const rnd = sorteio(p.id + p.paleta)
   if (foto) fotografado(c, tela.width, tela.height, foto)
-  else if (p.colecao === 'abissal') abissal(c, tela.width, tela.height, cores, rnd, agua)
-  else frequencia(c, tela.width, tela.height, cores, rnd)
+  else {
+    if (p.colecao === 'abissal') abissal(c, tela.width, tela.height, cores, rnd, agua)
+    else frequencia(c, tela.width, tela.height, cores, rnd)
+    nomear(c, tela.width, tela.height, p, cores, agua)
+  }
   return tela
 }
 

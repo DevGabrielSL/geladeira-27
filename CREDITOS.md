@@ -30,4 +30,4 @@ Só no desenvolvimento: Vite, Vitest e Tailwind CSS (MIT), TypeScript, Playwrigh
 
 ## Arte
 
-Os rótulos das coleções Abissal e Frequência, o ícone, as texturas e os sons são originais e gerados por código. As cores dos sabores lembram as latas vendidas no Brasil, mas nenhum logotipo, mascote ou embalagem é reproduzido. Os nomes de marcas e sabores aparecem somente como texto, para identificar o que foi consumido, e pertencem aos seus donos. A lista de sabores e a cafeína da Baly foram conferidas em monsterenergy.com/pt-br e balybrasil.com.br em 29/12/2026. Este projeto não tem ligação com nenhuma marca.
+Os rótulos das coleções Abissal e Frequência, o ícone, as texturas e os sons são originais e gerados por código. As cores dos sabores lembram as latas vendidas no Brasil, mas nenhum logotipo, mascote ou embalagem é reproduzido. Os nomes de marcas e sabores aparecem somente como texto, na tela e nos rótulos, sempre na fonte do app, para identificar o que foi consumido, e pertencem aos seus donos. A lista de sabores e a cafeína da Baly foram conferidas em monsterenergy.com/pt-br e balybrasil.com.br em 29/12/2026. Este projeto não tem ligação com nenhuma marca.

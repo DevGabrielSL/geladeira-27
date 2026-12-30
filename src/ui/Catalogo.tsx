@@ -4,26 +4,8 @@ import { cafeinaPara, favoritos, PALETAS, paletaDe } from '../nucleo/catalogo'
 import type { Colecao, Foto, Produto } from '../nucleo/tipos'
 import { Gaveta, Icone, lerNumero, Miniatura, Opcoes } from './pecas'
 import { Recorte } from './Recorte'
+import { EscolherFoto } from './Vestir'
 import { Vitrine } from './Vitrine'
-
-/** Dois botões porque o seletor de fotos do Android nem sempre oferece a câmera. */
-function EscolherFoto({ texto, camera = false, aoEscolher }: { texto: string; camera?: boolean; aoEscolher: (f: File) => void }) {
-  return (
-    <label className="botao arquivo">
-      <input
-        type="file"
-        accept="image/*"
-        {...(camera ? { capture: 'environment' as const } : {})}
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          e.target.value = '' // permite escolher a mesma imagem de novo
-          if (f) aoEscolher(f)
-        }}
-      />
-      {texto}
-    </label>
-  )
-}
 
 function Ficha({ produto, aoFechar }: { produto: Produto | null; aoFechar: () => void }) {
   const [marca, setMarca] = useState(produto?.marca ?? 'Monster')
@@ -74,7 +56,7 @@ function Ficha({ produto, aoFechar }: { produto: Produto | null; aoFechar: () =>
     <Gaveta titulo={produto ? 'Editar produto' : 'Novo produto'} aoFechar={aoFechar}>
       <form className="formulario" onSubmit={(e) => void enviar(e)} noValidate>
         <div className="ficha-topo">
-          <Miniatura produto={{ ...amostra, foto }} alt="Prévia do rótulo" />
+          <Miniatura produto={{ ...amostra, marca: marca.trim(), nome: nome.trim(), foto }} alt="Prévia do rótulo" />
           <div>
             <label className="campo">
               <span>Marca</span>

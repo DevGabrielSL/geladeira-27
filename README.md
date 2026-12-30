@@ -34,7 +34,7 @@ Regras da fusão: exclusão vence sempre; entre duas edições, vence a mais rec
 
 ## Fotos das latas
 
-Os rótulos que vêm no app são desenhos próprios. Quem quiser a arte real fotografa a lata: o app recorta, desenrola o cilindro, comprime e descarta os metadados da câmera, tudo no aparelho.
+Os rótulos que vêm no app são desenhos próprios, com marca e sabor escritos na fonte do app. Quem quiser o logo real toca em "Pôr o logo real" e fotografa a lata: o app recorta, desenrola o cilindro, comprime e descarta os metadados da câmera, tudo no aparelho.
 
 - A foto vai só para o repositório privado, e o app confirma que ele é privado antes de cada envio.
 - **Nunca adicione fotos ou imagens de embalagens a este repositório.** Ele é público e a arte pertence às marcas. Os testes usam uma lata fictícia (`scripts/lata-ficticia.mjs`).

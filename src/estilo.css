@@ -411,6 +411,48 @@
   height: 3px;
   background: var(--tinta);
 }
+.vestir {
+  grid-area: 2 / 1;
+  align-self: end;
+  justify-self: start;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 48px;
+  margin: 0 0 114px 20px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.vestir svg {
+  width: 21px;
+  flex: none;
+}
+/* Tela baixa: não cabe entre o total e as latas pequenas, então vira só a câmera no canto. */
+@media (max-height: 810px) and (max-width: 899px) {
+  .vestir {
+    justify-self: end;
+    justify-content: center;
+    width: 48px;
+    margin: 0 10px 14px 0;
+    border-radius: 50%;
+    border: 1px solid var(--metal-3);
+    background: linear-gradient(var(--metal-1), var(--metal-2));
+  }
+  .vestir span,
+  .dica {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .acoes .botao-principal {
+    padding: 0 8px;
+    font-size: 1.06rem;
+  }
+}
 .acoes {
   display: grid;
   grid-template-columns: 1fr 66px 66px;
@@ -790,6 +832,9 @@
   background: none;
   accent-color: var(--acao);
 }
+.botao-principal.arquivo {
+  display: grid;
+}
 .arquivo {
   position: relative;
   display: inline-grid;
@@ -1102,6 +1147,10 @@
     grid-area: 2 / 1 / 4 / 2;
     width: 30%;
     padding-left: 40px;
+  }
+  .vestir {
+    grid-area: 2 / 1 / 4 / 2;
+    margin: 0 0 152px 48px;
   }
   .sabores button {
     width: 66px;

@@ -9,6 +9,7 @@ mkdirSync('capturas', { recursive: true })
 const nav = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] })
 
 const celular = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true }
+const baixo = { viewport: { width: 360, height: 680 }, deviceScaleFactor: 2, hasTouch: true }
 const notebook = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }
 const registrar = (p) => p.getByRole('button', { name: 'Registrar lata' })
 const varios = (n) => async (p) => {
@@ -78,6 +79,8 @@ const cenas = [
   ['sabor-mango', celular, 'dia', sabor('Mango Loco')],
   ['sabor-notebook', notebook, 'dia', sabor('Melancia')],
   ['celular-dia', celular, 'dia', async () => {}],
+  ['celular-baixo', baixo, 'dia', async () => {}],
+  ['sabor-baly', celular, 'dia', async (p) => { await p.getByRole('button', { name: 'Baly Tradicional' }).click(); await p.waitForTimeout(1500) }],
   ['celular-jato', celular, 'dia', async (p) => { await varios(11)(p); await registrar(p).click(); await p.waitForTimeout(330) }],
   ['celular-anel', celular, 'dia', async (p) => {
     const c = await p.locator('.alcance').boundingBox()

@@ -243,11 +243,12 @@ test('foto offline veste a lata, sobrevive a reabrir e chega a outro aparelho', 
   await expect(p.getByRole('dialog', { name: 'Editar produto' })).toHaveCount(0)
   await p.getByRole('button', { name: 'Fechar' }).click()
   await expect(lata(p)).not.toHaveAttribute('src', desenho!)
+  await expect(lata(p)).toHaveAttribute('data-foto', 'true')
   await p.close()
 
   p = await context.newPage()
   await p.goto('./')
-  await expect.poll(async () => (await lata(p).getAttribute('src'))?.includes('png') && (await lata(p).getAttribute('src')) !== desenho).toBe(true)
+  await expect.poll(async () => (await lata(p).getAttribute('src'))?.includes('png') && (await lata(p).getAttribute('data-foto')) === 'true').toBe(true)
   await registrarLata(p).click()
   await expect(total(p)).toHaveText('1')
   expect(gh.fotos()).toHaveLength(0)
@@ -268,8 +269,25 @@ test('foto offline veste a lata, sobrevive a reabrir e chega a outro aparelho', 
   const q = await outro.newPage()
   await q.goto('./')
   await conectar(q)
-  await expect.poll(async () => (await lata(q).getAttribute('src')) !== desenho && (await lata(q).getAttribute('src'))?.includes('png')).toBe(true)
+  await expect.poll(async () => (await lata(q).getAttribute('data-foto')) === 'true' && (await lata(q).getAttribute('src'))?.includes('png')).toBe(true)
   await outro.close()
+})
+
+test('botão da tela inicial veste a lata em foco e some', async ({ page }) => {
+  await page.goto('./')
+  const botao = page.getByRole('button', { name: 'Pôr o logo real' })
+  await botao.click()
+  const buffer = Buffer.from(await page.evaluate(desenharFicticia), 'base64')
+  await page.getByLabel('Fotografar a lata').setInputFiles({ name: 'lata.png', mimeType: 'image/png', buffer })
+  await page.getByRole('button', { name: 'Usar esta foto' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(botao).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Monster Original' }).locator('img')).toHaveAttribute('data-foto', 'true')
+  // Outro sabor continua sem foto, com o botão à mão.
+  await page.getByRole('button', { name: 'Baly Tradicional' }).click()
+  await expect(botao).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Monster Original' }).locator('img')).toHaveAttribute('data-foto', 'true')
 })
 
 test('vitrine põe um sabor na geladeira, foca nele e tira sem perder registros', async ({ page }) => {

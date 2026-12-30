@@ -13,7 +13,7 @@ export interface Paleta {
 /** Paletas originais. As cores lembram sabores; nenhum desenho reproduz uma embalagem. */
 export const PALETAS: Record<Colecao, Paleta[]> = {
   abissal: [
-    { id: 'fossa', nome: 'Fossa', cores: ['#04100a', '#0d3a1c', '#6dff2e', '#ecffd2'] },
+    { id: 'fossa', nome: 'Fossa', cores: ['#040706', '#0b3018', '#6dff2e', '#ecffd2'] },
     { id: 'coral', nome: 'Coral', cores: ['#3a0d22', '#c22f4e', '#ff9d7a', '#fff0d9'] },
     { id: 'geleira', nome: 'Geleira', cores: ['#0b2f57', '#2f86c9', '#a8ecff', '#ffffff'] },
     { id: 'ambar', nome: 'Âmbar', cores: ['#40200a', '#c96a12', '#ffd35c', '#fff6cf'] },
