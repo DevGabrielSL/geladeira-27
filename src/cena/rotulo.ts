@@ -310,11 +310,31 @@ function nomear(c: Ctx, l: number, a: number, p: Desenhavel, cores: readonly str
 /** Um rótulo de volta inteira é deitado; o de uma foto só, em pé. */
 const voltaInteira = (foto: Imagem) => foto.width > foto.height
 
+/** Até onde a tinta sobe no ombro da lata, em milímetros. */
+export const TOPO_PINTADO = 149.4
+const FAIXA_OMBRO = (TOPO_PINTADO - 138.5) / (TOPO_PINTADO - 11)
+/** Um rótulo mais alto que o corpo traz também a faixa do ombro, em cima. */
+const comOmbro = (foto: Imagem) => voltaInteira(foto) && foto.width / foto.height < 1.5
+
+/** A arte que sobe pelo ombro, quando o rótulo tem. Sem ela, o ombro é de metal. */
+export function desenharOmbro(p: Desenhavel, largura: number, foto = fotoDe(p)): HTMLCanvasElement | null {
+  if (!foto || !comOmbro(foto)) return null
+  const tela = document.createElement('canvas')
+  tela.width = largura
+  tela.height = Math.max(8, Math.round((largura * 0.64 * FAIXA_OMBRO) / (1 - FAIXA_OMBRO)))
+  const c = tela.getContext('2d')
+  if (!c) return null
+  c.imageSmoothingQuality = 'high'
+  c.drawImage(foto, 0, 0, foto.width, foto.height * FAIXA_OMBRO, 0, 0, tela.width, tela.height)
+  return tela
+}
+
 /** A foto cobre a frente e se repete no verso, com a emenda esfumada nos lados. */
 function fotografado(c: Ctx, l: number, a: number, foto: Imagem): void {
   if (voltaInteira(foto)) {
     c.imageSmoothingQuality = 'high'
-    return c.drawImage(foto, 0, 0, l, a)
+    const topo = comOmbro(foto) ? foto.height * FAIXA_OMBRO : 0
+    return c.drawImage(foto, 0, topo, foto.width, foto.height - topo, 0, 0, l, a)
   }
   const sobra = l * 0.012
   const meia = l / 2 + sobra * 2
@@ -393,11 +413,31 @@ export function desenharLata(p: Desenhavel, alturaPx: number, foto?: Imagem, gir
   c.fill()
 
   // Rótulo enrolado: cada coluna recebe a fatia certa do cilindro.
-  const rotulo = desenharRotulo(p, Math.max(256, Math.round(alturaPx * 1.5)), foto ?? fotoDe(p))
+  const larguraRotulo = Math.max(256, Math.round(alturaPx * 1.5))
+  const rotulo = desenharRotulo(p, larguraRotulo, foto ?? fotoDe(p))
+  const r = 33 * e
+  const ombro = desenharOmbro(p, larguraRotulo, foto ?? fotoDe(p))
+  if (ombro) {
+    // O ombro afina: vai em anéis, de cima para baixo, cada um com o seu raio.
+    const aneis = Math.max(6, Math.round(alturaPx / 40))
+    for (let i = 0; i < aneis; i++) {
+      const [h1, h0] = [i, i + 1].map((n) => TOPO_PINTADO - (n / aneis) * (TOPO_PINTADO - 138.5)) as [number, number]
+      const raio = (31.9 - ((h1 + h0) / 2 - 138.5) * 0.413) * e
+      for (let x = -Math.ceil(raio); x < raio; x++) {
+        const s = Math.max(-1, Math.min(1, x / raio))
+        const volta = 0.5 + giro + Math.asin(s) / (2 * Math.PI)
+        c.drawImage(ombro, Math.min(ombro.width - 1, (volta - Math.floor(volta)) * ombro.width), (i / aneis) * ombro.height, 1, ombro.height / aneis, cx + x, y(h1) + Math.sqrt(1 - s * s) * raio * inclina, 1.6, y(h0) - y(h1) + 1.5)
+      }
+    }
+    const brilho = c.createLinearGradient(cx - r, 0, cx + r, 0)
+    for (const [t, cor] of [[0, 'rgba(4,22,34,.5)'], [0.16, 'rgba(4,22,34,.12)'], [0.24, 'rgba(255,255,255,.5)'], [0.32, 'rgba(255,255,255,0)'], [0.8, 'rgba(4,22,34,.2)'], [1, 'rgba(4,22,34,.5)']] as const) brilho.addColorStop(t, cor)
+    c.fillStyle = brilho
+    contorno([[31.9, 138.5], [27.4, TOPO_PINTADO]])
+    c.fill()
+  }
   c.save()
   contorno(PERFIL.corpo)
   c.clip()
-  const r = 33 * e
   const topo = y(138.5)
   const alt = y(11) - topo
   for (let x = -Math.ceil(r); x < r; x++) {

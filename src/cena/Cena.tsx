@@ -8,7 +8,7 @@ import type { Produto } from '../nucleo/tipos'
 import { menosMovimento, relatarQuadros, type Qualidade } from '../ui/preferencias'
 import { fotoDe, visualDe } from './fotos'
 import { gesto, ouvirGesto } from './gesto'
-import { desenharRotulo, PERFIL } from './rotulo'
+import { desenharOmbro, desenharRotulo, PERFIL, TOPO_PINTADO } from './rotulo'
 
 const MM = 0.01
 const ALTURA = 155.7 * MM
@@ -28,6 +28,19 @@ function corpo(segmentos: number): THREE.LatheGeometry {
   const uv = g.attributes['uv'] as THREE.BufferAttribute
   const [ini, fim] = [PERFIL.corpo[0]![1] * MM, PERFIL.corpo.at(-1)![1] * MM]
   for (let i = 0; i < pos.count; i++) uv.setY(i, (pos.getY(i) - ini) / (fim - ini))
+  return g
+}
+
+/** Só a parte pintada do ombro, um fio acima do metal. */
+function ombroPintado(segmentos: number): THREE.LatheGeometry {
+  const curva = new THREE.SplineCurve(PERFIL.ombro.map(([r, h]) => new THREE.Vector2(r * MM, h * MM))).getPoints(110)
+  const fim = curva.findIndex((p) => p.y > TOPO_PINTADO * MM)
+  const parte = curva.slice(0, fim).map((p) => new THREE.Vector2(p.x + 0.06 * MM, p.y))
+  const g = new THREE.LatheGeometry(parte, segmentos)
+  const pos = g.attributes['position'] as THREE.BufferAttribute
+  const uv = g.attributes['uv'] as THREE.BufferAttribute
+  const ini = PERFIL.ombro[0]![1] * MM
+  for (let i = 0; i < pos.count; i++) uv.setY(i, (pos.getY(i) - ini) / (TOPO_PINTADO * MM - ini))
   return g
 }
 
@@ -211,6 +224,7 @@ function Lata({ produto, qualidade, noite, aoPronto }: { produto: Produto; quali
       corpo: corpo(seg),
       base: torno(PERFIL.base, baixa ? 16 : 40, seg),
       ombro: torno(PERFIL.ombro, baixa ? 34 : 110, seg),
+      pintado: ombroPintado(seg),
       anel: formaAnel(),
       boca: new THREE.CircleGeometry(1, 40).scale(8.6 * MM, 10.4 * MM, 1).rotateX(-Math.PI / 2),
       vinco: new THREE.TorusGeometry(1, 0.035, 8, 56).scale(9.1 * MM, 10.9 * MM, 5 * MM).rotateX(-Math.PI / 2),
@@ -234,6 +248,16 @@ function Lata({ produto, qualidade, noite, aoPronto }: { produto: Produto; quali
     return t
   }, [visual, baixa]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => rotulo.dispose(), [rotulo])
+  const ombro = useMemo(() => {
+    const tela = desenharOmbro(produto, baixa ? 1024 : 2048)
+    if (!tela) return null
+    const t = new THREE.CanvasTexture(tela)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.wrapS = THREE.RepeatWrapping
+    t.anisotropy = baixa ? 2 : 8
+    return t
+  }, [visual, baixa]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => ombro?.dispose(), [ombro])
 
   const normais = useMemo(() => (baixa ? null : gotas(alta ? 1024 : 512)), [alta, baixa])
   useEffect(() => () => normais?.dispose(), [normais])
@@ -376,6 +400,11 @@ function Lata({ produto, qualidade, noite, aoPronto }: { produto: Produto; quali
             />
           )}
         </mesh>
+        {ombro && (
+          <mesh geometry={geo.pintado} rotation-y={Math.PI}>
+            {baixa ? <meshStandardMaterial map={ombro} metalness={0.1} roughness={0.3} /> : <meshPhysicalMaterial map={ombro} metalness={0.06} roughness={0.36} clearcoat={0.85} clearcoatRoughness={0.08} />}
+          </mesh>
+        )}
         {nGotas > 0 && (
           <instancedMesh ref={instancias} args={[geo.gota, undefined, nGotas]} key={nGotas}>
             <meshStandardMaterial color="#e9f7ff" metalness={0.1} roughness={0.03} transparent opacity={0.34} envMapIntensity={1.9} depthWrite={false} />

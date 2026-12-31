@@ -186,7 +186,8 @@ test('CSP sem violações, sem terceiros e sem tocar no cache de outros apps', a
   page.on('request', (r) => !/^(http:\/\/localhost:4173\/geladeira-27\/|data:|blob:)/.test(r.url()) && fora.push(r.url()))
   await page.goto('./manifest.webmanifest')
   await page.evaluate(async () => void (await (await caches.open('outro-app-v1')).put('/outro-app/x', new Response('meu'))))
-  page.on('console', (m) => m.type() === 'error' && erros.push(m.text()))
+  // O /favicon.ico é do manifesto aberto acima, não do app: o Chrome às vezes o pede com atraso.
+  page.on('console', (m) => m.type() === 'error' && new URL(m.location().url || page.url()).pathname !== '/favicon.ico' && erros.push(`${m.text()} ${m.location().url}`))
   page.on('pageerror', (e) => erros.push(e.message))
   await page.goto('./')
   await comSW(page)
