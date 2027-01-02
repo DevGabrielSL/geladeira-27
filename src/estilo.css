@@ -185,6 +185,24 @@
   border-color: var(--alerta);
   background: var(--alerta);
 }
+.topo-lado {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+/* A área de puxar a lata passa por cima do topo: o botão fica na frente dela. */
+.versao-nova {
+  position: relative;
+  z-index: 3;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--acao);
+  color: var(--acao-texto);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
 .selo {
   margin-right: 8px;
   padding: 3px 9px;

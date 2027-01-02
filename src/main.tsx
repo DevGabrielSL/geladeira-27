@@ -6,6 +6,7 @@ import { App } from './App'
 import { prepararLetras } from './cena/fotos'
 import { iniciarBolao } from './estado/bolao'
 import { iniciar, registrar, useLoja } from './estado/loja'
+import { instalarVersao } from './estado/versao'
 import './estilo.css'
 import { favoritos } from './nucleo/catalogo'
 
@@ -39,20 +40,5 @@ void iniciar()
   .catch(() => undefined)
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => void instalar())
-}
-
-/** A versão nova entra com o app em segundo plano, nunca no meio de um registro. */
-async function instalar(): Promise<void> {
-  const reg = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).catch(() => null)
-  if (!reg) return
-  let trocando = false
-  navigator.serviceWorker.addEventListener('controllerchange', () => trocando && location.reload())
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) return void reg.update().catch(() => undefined)
-    if (reg.waiting && !document.querySelector('dialog[open]')) {
-      trocando = true
-      reg.waiting.postMessage('ATUALIZAR')
-    }
-  })
+  window.addEventListener('load', () => void instalarVersao())
 }

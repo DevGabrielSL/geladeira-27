@@ -28,6 +28,8 @@ async function conectar(p: Page): Promise<void> {
   await expect(p.getByText(/Sincronizado às/)).toBeVisible()
 }
 
+/** Data fixa: o arquivo de destino depende do ano, e o teste não pode mudar com o calendário. */
+const EM_2027 = new Date('2027-01-05T15:00:00Z')
 const total = (p: Page) => p.locator('.contador')
 const registrarLata = (p: Page) => p.getByRole('button', { name: 'Registrar lata' })
 const comSW = (p: Page) => p.evaluate(async () => void (await navigator.serviceWorker.ready))
@@ -73,6 +75,7 @@ for (const caso of [
 test('dez toques rápidos: dez registros distintos, um commit', async ({ context, page }) => {
   const gh = new GitHubFalso()
   await rede(context, gh)
+  await context.clock.setFixedTime(EM_2027)
   await page.goto('./')
   await conectar(page)
   const antes = gh.commits.length
@@ -80,8 +83,8 @@ test('dez toques rápidos: dez registros distintos, um commit', async ({ context
     for (let i = 0; i < 10; i++) b.click()
   })
   await expect(total(page)).toHaveText('10')
-  await expect.poll(() => gh.itens('dados/teste.json').length, { timeout: 15000 }).toBe(10)
-  expect(new Set(gh.itens('dados/teste.json').map((r) => r.id)).size).toBe(10)
+  await expect.poll(() => gh.itens('dados/2027.json').length, { timeout: 15000 }).toBe(10)
+  expect(new Set(gh.itens('dados/2027.json').map((r) => r.id)).size).toBe(10)
   expect(gh.commits.length - antes).toBe(1)
 })
 
@@ -151,6 +154,7 @@ test('copo com detalhes e novo produto sem cafeína', async ({ page }) => {
 test('token recusado avisa e mantém o registro na fila', async ({ context, page }) => {
   const gh = new GitHubFalso()
   await rede(context, gh)
+  await context.clock.setFixedTime(EM_2027)
   await page.goto('./')
   await conectar(page)
   gh.tokenValido = false
@@ -159,7 +163,7 @@ test('token recusado avisa e mantém o registro na fila', async ({ context, page
   await expect(total(page)).toHaveText('1')
   gh.tokenValido = true
   await page.reload()
-  await expect.poll(() => gh.itens('dados/teste.json').length).toBe(1)
+  await expect.poll(() => gh.itens('dados/2027.json').length).toBe(1)
 })
 
 test('sem WebGL, a versão 2D registra pelo gesto', async ({ page }) => {
@@ -212,6 +216,7 @@ test('CSP sem violações, sem terceiros e sem tocar no cache de outros apps', a
 test('foto offline veste a lata, sobrevive a reabrir e chega a outro aparelho', async ({ context, browser }) => {
   const gh = new GitHubFalso()
   await rede(context, gh)
+  await context.clock.setFixedTime(EM_2027)
   let p = await context.newPage()
   await p.goto('./')
   await conectar(p)
@@ -263,7 +268,7 @@ test('foto offline veste a lata, sobrevive a reabrir e chega a outro aparelho', 
   expect(jpeg.subarray(0, 3).toString('hex')).toBe('ffd8ff')
   expect(jpeg.length).toBeLessThan(600_000)
   expect(jpeg.includes('Exif')).toBe(false)
-  expect(gh.itens('dados/teste.json')).toHaveLength(1)
+  expect(gh.itens('dados/2027.json')).toHaveLength(1)
 
   const outro = await browser.newContext()
   await rede(outro, gh)

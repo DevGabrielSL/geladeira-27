@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { URL_BOLAO, useBolao } from './estado/bolao'
 import { desfazer, focar, JANELA_DESFAZER, limparLotes, motor, registrar, useLoja, type PedidoRegistro } from './estado/loja'
+import { trocarVersao, useVersao } from './estado/versao'
 import { cafeinaPara, favoritos } from './nucleo/catalogo'
 import { anoDe, diaDe, textoHora } from './nucleo/tempo'
 import type { Produto, Recipiente } from './nucleo/tipos'
@@ -55,6 +56,18 @@ function EstadoDaSync({ abrirAjustes }: { abrirAjustes: () => void }) {
     <button type="button" className="estado" data-tom={tom} onClick={acao}>
       <i aria-hidden />
       <span role="status">{texto}</span>
+    </button>
+  )
+}
+
+/** Some enquanto dá para desfazer: atualizar recarrega a tela e tiraria essa chance. */
+function VersaoNova() {
+  const { nova, trocando } = useVersao()
+  const desfazendo = useLoja((s) => s.lotes.length > 0)
+  if (!nova || desfazendo) return null
+  return (
+    <button type="button" className="versao-nova" aria-label="Atualizar o app, versão nova pronta" disabled={trocando} onClick={trocarVersao}>
+      {trocando ? 'Atualizando' : 'Atualizar'}
     </button>
   )
 }
@@ -165,7 +178,10 @@ export function App() {
       </div>
       <header className="topo">
         <EstadoDaSync abrirAjustes={() => setAberta('ajustes')} />
-        {modo === 'teste' && <span className="selo">Teste</span>}
+        <div className="topo-lado">
+          <VersaoNova />
+          {modo === 'teste' && <span className="selo">Teste</span>}
+        </div>
       </header>
 
       <section className="placar" aria-label="Total">
